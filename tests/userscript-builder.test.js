@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { describe, it } from 'node:test';
+import { Script } from 'node:vm';
+import {
+  buildHeader,
+  INSTALL_URL,
+  buildUserscript,
+  stripExports,
+  stripImports,
+} from '../scripts/userscript-builder.mjs';
+
+const root = new URL('../', import.meta.url);
+const readSource = (path) => readFile(new URL(path, root), 'utf8');
+
+describe('userscript builder', () => {
+  it('removes single and multi-line imports', () => {
+    const source =
+      "import { a } from './a.js';\nimport {\n  b,\n  c,\n} from './b.js';\nconst x = 1;\n";
+    assert.equal(stripImports(source), 'const x = 1;\n');
+  });
+
+  it('removes export keywords but keeps the declarations', () => {
+    assert.equal(stripExports('export function go() {}'), 'function go() {}');
+    assert.equal(stripExports('export const A = 1;'), 'const A = 1;');
+    assert.equal(stripExports('const exported = 1;'), 'const exported = 1;');
+  });
+
+  it('rejects a bad version', () => {
+    assert.throws(() => buildHeader('1.0'), /Invalid version/);
+  });
+
+  it('rejects a body that still has a module export', () => {
+    assert.throws(
+      () => buildUserscript({ version: '1.0.0', rulesSource: 'export default 1;', pageSource: '' }),
+      /left in the userscript body/,
+    );
+  });
+
+  it('builds the real sources into one script that parses as a classic script', async () => {
+    const output = buildUserscript({
+      version: '9.9.9',
+      rulesSource: await readSource('src/pickpocket-rules.js'),
+      pageSource: await readSource('src/page.js'),
+    });
+    assert.match(output, /^\/\/ ==UserScript==/);
+    assert.match(output, /@version {6}9\.9\.9/);
+    assert.match(output, /@grant {8}none/);
+    // Tampermonkey auto-update points at the committed build on main.
+    assert.ok(output.includes(`// @updateURL    ${INSTALL_URL}`));
+    assert.ok(output.includes(`// @downloadURL  ${INSTALL_URL}`));
+    assert.match(output, /startLazyPickpocket\(\);\n\}\)\(\);\n$/);
+    // Compiles only; nothing is run. Userscripts are classic scripts, so this catches stray modules.
+    assert.doesNotThrow(() => new Script(output, { filename: 'lazy-pickpocket.user.js' }));
+  });
+});

@@ -1,0 +1,7 @@
+dist/
+build/
+coverage/
+**/generated/
+**/vendor/
+package-lock.json
+docs/engineering/
