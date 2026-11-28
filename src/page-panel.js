@@ -202,21 +202,37 @@ export function renderStats(container, stats, onReset) {
   );
 }
 
+/** A section that can be minimized to its title line (native <details>, keyboard friendly). */
+function collapsible({ settings, onChange }, { block, key }, titleText) {
+  const details = el('details', block);
+  details.open = settings[key];
+  details.append(el('summary', `${block}-title`, titleText));
+  details.addEventListener('toggle', () => onChange(key, details.open));
+  return details;
+}
+
 /**
- * The settings panel (hidden until ⚙ is pressed) with a stats area.
- * @returns {{ panel: HTMLElement, statsArea: HTMLElement }}
+ * The settings box under the title bar. Click its title line (or ⚙) to minimize it;
+ * open/closed is remembered. Stats sit in their own section that minimizes separately.
+ * @returns {{ panel: HTMLDetailsElement, statsArea: HTMLElement }}
  */
 export function createPanel(settings, onChange) {
   const form = { settings, onChange };
-  const panel = el('div', 'lazy-pickpocket__panel');
-  panel.id = 'lazy-pickpocket-settings';
-  panel.hidden = true;
-  const statsArea = el('div', 'lazy-pickpocket__stats');
-  const statsGroup = group(
-    'Stats (this browser only)',
-    checkbox(form, 'trackStats', 'Record attempts'),
-    statsArea,
+  const panel = collapsible(
+    form,
+    { block: 'lazy-pickpocket__panel', key: 'panelOpen' },
+    'Lazy Pickpocket settings',
   );
-  panel.append(...settingsGroups(form), statsGroup);
+  panel.id = 'lazy-pickpocket-settings';
+  const body = el('div', 'lazy-pickpocket__panel-body');
+  const statsArea = el('div', 'lazy-pickpocket__stats');
+  const statsSection = collapsible(
+    form,
+    { block: 'lazy-pickpocket__stats-section', key: 'statsOpen' },
+    'Stats (this browser only)',
+  );
+  statsSection.append(checkbox(form, 'trackStats', 'Record attempts'), statsArea);
+  body.append(...settingsGroups(form), statsSection);
+  panel.append(body);
   return { panel, statsArea };
 }

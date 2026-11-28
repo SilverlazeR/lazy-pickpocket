@@ -30,7 +30,6 @@ export const SELECTORS = {
   commitButton: '.commit-button',
   commitSection: '[class*="commitButtonSection"]',
   outcome: '[class*="outcomeWrapper"]',
-  outcomeReward: '[class*="outcomeReward"]',
   outcomeTitle: '[class*="outcomeReward"] [class*="title"]',
   outcomeItemImage: '[class*="itemCell"] img',
   skillBar: '[class*="progressFill__"]',
@@ -154,16 +153,23 @@ export function readTargets(settings) {
   return { skill, targets };
 }
 
-/** The finished result shown in a row after an attempt, or null while there is none. */
+/**
+ * The finished result for a row after an attempt, or null while there is none.
+ * Torn puts the result box next to the row (same list item), not inside it.
+ */
 export function readOutcome(option) {
-  const box = find(SELECTORS.outcome, option);
-  if (!box) {
+  const listItem = option.closest('[class*="virtualItem__"]') ?? option;
+  const box = find(SELECTORS.outcome, listItem);
+  const title = box ? (find(SELECTORS.outcomeTitle, box)?.textContent ?? '') : '';
+  if (!title.trim()) {
     return null;
   }
+  // Only the text after the result word: the story above it could mention money too.
+  const boxText = box.innerText ?? box.textContent ?? '';
+  const afterTitle = boxText.slice(boxText.lastIndexOf(title.trim()) + title.trim().length);
   return parseOutcome({
-    title: find(SELECTORS.outcomeTitle, box)?.textContent ?? null,
-    // Only the reward area: the story text above it could mention money too.
-    text: find(SELECTORS.outcomeReward, box)?.textContent ?? '',
+    title,
+    text: afterTitle,
     itemNames: findAll(SELECTORS.outcomeItemImage, box).map((img) => img.getAttribute('alt')),
   });
 }

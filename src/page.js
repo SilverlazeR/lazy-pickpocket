@@ -171,11 +171,12 @@ function createControls(settings, { onChange, onLazy }) {
   const gearButton = createButton('lazy-pickpocket__gear', '⚙');
   gearButton.setAttribute('aria-label', 'Lazy Pickpocket settings and stats');
   gearButton.setAttribute('aria-controls', 'lazy-pickpocket-settings');
-  gearButton.setAttribute('aria-expanded', 'false');
   const { panel, statsArea } = createPanel(settings, onChange);
+  const syncExpanded = () => gearButton.setAttribute('aria-expanded', String(panel.open));
+  syncExpanded();
+  panel.addEventListener('toggle', syncExpanded);
   gearButton.addEventListener('click', () => {
-    panel.hidden = !panel.hidden;
-    gearButton.setAttribute('aria-expanded', String(!panel.hidden));
+    panel.open = !panel.open; // fires 'toggle', which saves the open/closed state
   });
   bar.append(lazyButton, gearButton);
   return { bar, panel, statsArea, lazyButton };

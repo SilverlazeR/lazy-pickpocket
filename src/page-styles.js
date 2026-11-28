@@ -21,9 +21,20 @@ export const STYLES = `
   .lazy-pickpocket-target__lock:focus-visible {
     outline: 2px solid #f783ac; outline-offset: 2px;
   }
-  .lazy-pickpocket__panel:not([hidden]) {
-    display: flex; flex-wrap: wrap; gap: 0.6em; margin-block: 0.3em; padding: 0.6em 0.8em;
-    border-radius: 6px; background: rgb(127 127 127 / 12%); font-size: 0.9em;
+  .lazy-pickpocket__panel {
+    margin-block: 0.3em; padding: 0.3em 0.8em; border-radius: 6px;
+    background: rgb(127 127 127 / 12%); font-size: 0.9em;
+  }
+  .lazy-pickpocket__panel-title, .lazy-pickpocket__stats-section-title {
+    min-height: 24px; padding-block: 0.2em; font-weight: bold; cursor: pointer;
+  }
+  .lazy-pickpocket__panel-title:focus-visible, .lazy-pickpocket__stats-section-title:focus-visible {
+    outline: 2px solid #f783ac; outline-offset: 2px;
+  }
+  .lazy-pickpocket__panel-body { display: flex; flex-wrap: wrap; gap: 0.6em; padding-block: 0.3em; }
+  .lazy-pickpocket__stats-section {
+    flex-basis: 100%; padding: 0.3em 0.6em; border: 1px solid rgb(127 127 127 / 35%);
+    border-radius: 6px;
   }
   .lazy-pickpocket__group {
     display: flex; flex-wrap: wrap; gap: 0.3em 1em; align-items: center; margin: 0;

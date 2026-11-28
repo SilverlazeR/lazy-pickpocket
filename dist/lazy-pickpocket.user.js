@@ -37,6 +37,8 @@
  * @property {string[]} dimBuilds   Body types to dim and never pick.
  * @property {boolean} showGain     Show the skill gained on a row after an attempt.
  * @property {boolean} trackStats   Keep success/loot stats in this browser.
+ * @property {boolean} panelOpen    Settings box open (false = minimized to its title line).
+ * @property {boolean} statsOpen    Stats section open inside the settings box.
  */
 
 /** Skill tiers. A tier opens when crime skill reaches `start`. */
@@ -172,6 +174,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   dimBuilds: Object.freeze([]),
   showGain: true,
   trackStats: true,
+  panelOpen: false,
+  statsOpen: false,
 });
 
 const DEFAULT_NERVE_COST = 5;
@@ -516,6 +520,8 @@ function normalizeSettings(raw) {
     cyclistRing: pickBool('cyclistRing'),
     showGain: pickBool('showGain'),
     trackStats: pickBool('trackStats'),
+    panelOpen: pickBool('panelOpen'),
+    statsOpen: pickBool('statsOpen'),
     meritMode: MERIT_MODES.includes(input.meritMode) ? input.meritMode : DEFAULT_SETTINGS.meritMode,
     dimBuilds: Array.isArray(input.dimBuilds)
       ? BUILDS.filter((build) => input.dimBuilds.includes(build))
@@ -716,7 +722,6 @@ const SELECTORS = {
   commitButton: '.commit-button',
   commitSection: '[class*="commitButtonSection"]',
   outcome: '[class*="outcomeWrapper"]',
-  outcomeReward: '[class*="outcomeReward"]',
   outcomeTitle: '[class*="outcomeReward"] [class*="title"]',
   outcomeItemImage: '[class*="itemCell"] img',
   skillBar: '[class*="progressFill__"]',
@@ -840,16 +845,23 @@ function readTargets(settings) {
   return { skill, targets };
 }
 
-/** The finished result shown in a row after an attempt, or null while there is none. */
+/**
+ * The finished result for a row after an attempt, or null while there is none.
+ * Torn puts the result box next to the row (same list item), not inside it.
+ */
 function readOutcome(option) {
-  const box = find(SELECTORS.outcome, option);
-  if (!box) {
+  const listItem = option.closest('[class*="virtualItem__"]') ?? option;
+  const box = find(SELECTORS.outcome, listItem);
+  const title = box ? (find(SELECTORS.outcomeTitle, box)?.textContent ?? '') : '';
+  if (!title.trim()) {
     return null;
   }
+  // Only the text after the result word: the story above it could mention money too.
+  const boxText = box.innerText ?? box.textContent ?? '';
+  const afterTitle = boxText.slice(boxText.lastIndexOf(title.trim()) + title.trim().length);
   return parseOutcome({
-    title: find(SELECTORS.outcomeTitle, box)?.textContent ?? null,
-    // Only the reward area: the story text above it could mention money too.
-    text: find(SELECTORS.outcomeReward, box)?.textContent ?? '',
+    title,
+    text: afterTitle,
     itemNames: findAll(SELECTORS.outcomeItemImage, box).map((img) => img.getAttribute('alt')),
   });
 }
@@ -1056,22 +1068,38 @@ function renderStats(container, stats, onReset) {
   );
 }
 
+/** A section that can be minimized to its title line (native <details>, keyboard friendly). */
+function collapsible({ settings, onChange }, { block, key }, titleText) {
+  const details = el('details', block);
+  details.open = settings[key];
+  details.append(el('summary', `${block}-title`, titleText));
+  details.addEventListener('toggle', () => onChange(key, details.open));
+  return details;
+}
+
 /**
- * The settings panel (hidden until ⚙ is pressed) with a stats area.
- * @returns {{ panel: HTMLElement, statsArea: HTMLElement }}
+ * The settings box under the title bar. Click its title line (or ⚙) to minimize it;
+ * open/closed is remembered. Stats sit in their own section that minimizes separately.
+ * @returns {{ panel: HTMLDetailsElement, statsArea: HTMLElement }}
  */
 function createPanel(settings, onChange) {
   const form = { settings, onChange };
-  const panel = el('div', 'lazy-pickpocket__panel');
-  panel.id = 'lazy-pickpocket-settings';
-  panel.hidden = true;
-  const statsArea = el('div', 'lazy-pickpocket__stats');
-  const statsGroup = group(
-    'Stats (this browser only)',
-    checkbox(form, 'trackStats', 'Record attempts'),
-    statsArea,
+  const panel = collapsible(
+    form,
+    { block: 'lazy-pickpocket__panel', key: 'panelOpen' },
+    'Lazy Pickpocket settings',
   );
-  panel.append(...settingsGroups(form), statsGroup);
+  panel.id = 'lazy-pickpocket-settings';
+  const body = el('div', 'lazy-pickpocket__panel-body');
+  const statsArea = el('div', 'lazy-pickpocket__stats');
+  const statsSection = collapsible(
+    form,
+    { block: 'lazy-pickpocket__stats-section', key: 'statsOpen' },
+    'Stats (this browser only)',
+  );
+  statsSection.append(checkbox(form, 'trackStats', 'Record attempts'), statsArea);
+  body.append(...settingsGroups(form), statsSection);
+  panel.append(body);
   return { panel, statsArea };
 }
 
@@ -1098,9 +1126,20 @@ const STYLES = `
   .lazy-pickpocket-target__lock:focus-visible {
     outline: 2px solid #f783ac; outline-offset: 2px;
   }
-  .lazy-pickpocket__panel:not([hidden]) {
-    display: flex; flex-wrap: wrap; gap: 0.6em; margin-block: 0.3em; padding: 0.6em 0.8em;
-    border-radius: 6px; background: rgb(127 127 127 / 12%); font-size: 0.9em;
+  .lazy-pickpocket__panel {
+    margin-block: 0.3em; padding: 0.3em 0.8em; border-radius: 6px;
+    background: rgb(127 127 127 / 12%); font-size: 0.9em;
+  }
+  .lazy-pickpocket__panel-title, .lazy-pickpocket__stats-section-title {
+    min-height: 24px; padding-block: 0.2em; font-weight: bold; cursor: pointer;
+  }
+  .lazy-pickpocket__panel-title:focus-visible, .lazy-pickpocket__stats-section-title:focus-visible {
+    outline: 2px solid #f783ac; outline-offset: 2px;
+  }
+  .lazy-pickpocket__panel-body { display: flex; flex-wrap: wrap; gap: 0.6em; padding-block: 0.3em; }
+  .lazy-pickpocket__stats-section {
+    flex-basis: 100%; padding: 0.3em 0.6em; border: 1px solid rgb(127 127 127 / 35%);
+    border-radius: 6px;
   }
   .lazy-pickpocket__group {
     display: flex; flex-wrap: wrap; gap: 0.3em 1em; align-items: center; margin: 0;
@@ -1295,11 +1334,12 @@ function createControls(settings, { onChange, onLazy }) {
   const gearButton = createButton('lazy-pickpocket__gear', '⚙');
   gearButton.setAttribute('aria-label', 'Lazy Pickpocket settings and stats');
   gearButton.setAttribute('aria-controls', 'lazy-pickpocket-settings');
-  gearButton.setAttribute('aria-expanded', 'false');
   const { panel, statsArea } = createPanel(settings, onChange);
+  const syncExpanded = () => gearButton.setAttribute('aria-expanded', String(panel.open));
+  syncExpanded();
+  panel.addEventListener('toggle', syncExpanded);
   gearButton.addEventListener('click', () => {
-    panel.hidden = !panel.hidden;
-    gearButton.setAttribute('aria-expanded', String(!panel.hidden));
+    panel.open = !panel.open; // fires 'toggle', which saves the open/closed state
   });
   bar.append(lazyButton, gearButton);
   return { bar, panel, statsArea, lazyButton };

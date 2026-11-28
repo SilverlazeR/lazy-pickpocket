@@ -20,6 +20,8 @@
  * @property {string[]} dimBuilds   Body types to dim and never pick.
  * @property {boolean} showGain     Show the skill gained on a row after an attempt.
  * @property {boolean} trackStats   Keep success/loot stats in this browser.
+ * @property {boolean} panelOpen    Settings box open (false = minimized to its title line).
+ * @property {boolean} statsOpen    Stats section open inside the settings box.
  */
 
 /** Skill tiers. A tier opens when crime skill reaches `start`. */
@@ -155,6 +157,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   dimBuilds: Object.freeze([]),
   showGain: true,
   trackStats: true,
+  panelOpen: false,
+  statsOpen: false,
 });
 
 export const DEFAULT_NERVE_COST = 5;
@@ -499,6 +503,8 @@ export function normalizeSettings(raw) {
     cyclistRing: pickBool('cyclistRing'),
     showGain: pickBool('showGain'),
     trackStats: pickBool('trackStats'),
+    panelOpen: pickBool('panelOpen'),
+    statsOpen: pickBool('statsOpen'),
     meritMode: MERIT_MODES.includes(input.meritMode) ? input.meritMode : DEFAULT_SETTINGS.meritMode,
     dimBuilds: Array.isArray(input.dimBuilds)
       ? BUILDS.filter((build) => input.dimBuilds.includes(build))

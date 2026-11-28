@@ -183,4 +183,10 @@ describe('new settings', () => {
     assert.equal(normalizeSettings({ meritMode: 'cheat' }).meritMode, 'off');
     assert.deepEqual(normalizeSettings({ dimBuilds: 'Skinny' }).dimBuilds, []);
   });
+
+  it('remembers whether the settings box and stats are minimized', () => {
+    assert.equal(normalizeSettings({}).panelOpen, false);
+    assert.equal(normalizeSettings({ panelOpen: true, statsOpen: true }).panelOpen, true);
+    assert.equal(normalizeSettings({ panelOpen: 'yes' }).panelOpen, false);
+  });
 });
