@@ -41,7 +41,7 @@ Click its title line or ⚙ to minimize it. It remembers whether it was open.
 - **Dim these builds:** pick body types to skip.
 - **Stats (this browser only):** tries, success rate, cash, average skill gain per target and per target + activity, items found, and merit counters. Stats has its own minimize line and a two-tap reset.
 
-Settings and stats are saved separately in each browser (PC and PDA each keep their own) and never sent anywhere.
+Settings, stats and nerve labels are saved separately in each browser (PC and PDA each keep their own). Nothing is sent anywhere, except your own API key to api.torn.com if you choose to add one.
 
 ## How Lazy Pick chooses
 
@@ -57,6 +57,21 @@ Settings and stats are saved separately in each browser (PC and PDA each keep th
    4. ✓ combo
    5. most profit (if that setting is on)
    6. highest on Torn's list
+
+## Items page: nerve labels
+
+On your Items page, every alcohol plus Cannabis and LSD shows how much nerve it gives, and how much your whole stack gives:
+
+- `Bottle of Beer x907 +1 N each · 907 N total`
+- `Cannabis x58 +8–12 N each · 464–696 N total`
+
+How the numbers work:
+
+- Each label starts at the base value from the official Torn wiki.
+- After you drink or smoke one, the script reads Torn's "You gain N nerve" message. From then on that item's label shows what **you** actually got, which includes all your boosts. Hover over a label to see where its number came from.
+- **No API key is needed.** If you want first-time labels to include your faction (Voracity), company and book alcohol boosts, open "Nerve labels" above the item list and add a Torn API key. Minimal access is enough. The key stays in your browser and is only sent to api.torn.com, at most once an hour. Remove it any time.
+
+If TornTools' "Alcohol Nerve" is on, turn it off, or you get two labels.
 
 ## Install on PC (Tampermonkey)
 

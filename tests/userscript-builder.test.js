@@ -67,6 +67,8 @@ describe('userscript builder', () => {
     assert.match(output, /^\/\/ ==UserScript==/);
     assert.match(output, /@version {6}9\.9\.9/);
     assert.match(output, /@grant {8}none/);
+    assert.ok(output.includes('// @match        https://www.torn.com/item.php*'));
+    assert.ok(output.includes('// @connect      api.torn.com'));
     // Tampermonkey auto-update points at the committed build on main.
     assert.ok(output.includes(`// @updateURL    ${INSTALL_URL}`));
     assert.ok(output.includes(`// @downloadURL  ${INSTALL_URL}`));
