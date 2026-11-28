@@ -6,4 +6,4 @@ Before every task, read `docs/engineering/rules-cards/SHARED_RULES_CARD.md`, `JA
 - Run `npm run check` before calling anything done. Report which checks ran.
 - Pure decisions go in `src/pickpocket-rules.js` with tests in `tests/`. DOM code goes in `src/page.js`.
 - One user click = one game action. Never add anything that clicks on its own.
-- Test on the live page by pasting the built code into the pickpocket tab. Don't click Pickpocket or LAZY unless the owner says it's OK to spend nerve.
+- Test on the live page by pasting the built code into the pickpocket tab. Don't click Pickpocket or Lazy Pick unless the owner says it's OK to spend nerve.

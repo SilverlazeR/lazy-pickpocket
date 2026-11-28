@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { Script } from 'node:vm';
 import {
+  SOURCE_FILES,
   buildHeader,
   INSTALL_URL,
   buildUserscript,
@@ -32,16 +33,36 @@ describe('userscript builder', () => {
 
   it('rejects a body that still has a module export', () => {
     assert.throws(
-      () => buildUserscript({ version: '1.0.0', rulesSource: 'export default 1;', pageSource: '' }),
+      () => buildUserscript({ version: '1.0.0', sources: ['export default 1;'] }),
       /left in the userscript body/,
     );
+  });
+
+  it('rejects an empty source list', () => {
+    assert.throws(() => buildUserscript({ version: '1.0.0', sources: [] }), /No source files/);
+  });
+
+  it('has every imported name declared by an earlier source file', async () => {
+    const sources = await Promise.all(SOURCE_FILES.map(readSource));
+    sources.forEach((source, index) => {
+      const earlier = sources.slice(0, index).join('\n');
+      for (const block of source.matchAll(/^import\s*\{([^}]*)\}\s*from/gm)) {
+        const names = block[1]
+          .split(',')
+          .map((n) => n.trim())
+          .filter(Boolean);
+        for (const name of names) {
+          const declaration = `^export (?:async )?(?:function|const|let|class) ${name}\\b`;
+          assert.match(earlier, new RegExp(declaration, 'm'), `${SOURCE_FILES[index]}: ${name}`);
+        }
+      }
+    });
   });
 
   it('builds the real sources into one script that parses as a classic script', async () => {
     const output = buildUserscript({
       version: '9.9.9',
-      rulesSource: await readSource('src/pickpocket-rules.js'),
-      pageSource: await readSource('src/page.js'),
+      sources: await Promise.all(SOURCE_FILES.map(readSource)),
     });
     assert.match(output, /^\/\/ ==UserScript==/);
     assert.match(output, /@version {6}9\.9\.9/);

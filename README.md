@@ -2,42 +2,65 @@
 
 A Torn userscript for the Pickpocketing crime. It combines:
 
-- **Jarvis**: colors every target by how good it is for your skill.
-- **Lazy Crimes**: a **LAZY** button that hits the best target for you.
+- **Colors** (from Jarvis, with the community's tier data): every target is colored by how good it is for your skill.
+- **A Lazy Pick button** (idea from Lazy Crimes, in Torn's own button style): one tap hits the best target for you.
 
-One tap on LAZY = one pickpocket. It never clicks by itself.
+One tap on Lazy Pick = one pickpocket. It never clicks by itself, and it never makes sounds or alerts (Torn's rules forbid scripts that "generate alerts").
 
-**The file to install is `dist/lazy-pickpocket.user.js`.**
+Install link: **https://scripts.lazer.fyi/lazy-pickpocket** (also listed on https://lazer.fyi).
 
 ## What you see
 
-- **After each name**, e.g. `(250 · best)`: the target's difficulty level and the verdict (best, easy, too easy, skip).
+- **After each name**, e.g. `(250 · best · ✓ · +0.05 skill)`:
+  - the difficulty level
+  - the verdict (best, easy, too easy, skip)
+  - **✓** for a combo the community rates highly (e.g. a Walking Elderly man, or a Sex worker On Phone)
+  - **★ unique** when Torn shows unique-outcome stars on the target
+  - **picked** or **lost** after the target is gone
+  - the **skill you gained** on that target
 - **Name color** shows the tier against your skill. Dark green = your top tier (best XP), light green = easy, pale = too easy, red = too hard.
-- **Body type or activity in red** means that combination usually fails (for example a Muscular Thug or a Walking Businesswoman).
+- **Body type or activity in red** marks a combination that usually fails (e.g. a Muscular Thug or a Walking Businesswoman). Police officers and Mobsters are always "skip".
 - **The Pickpocket button background** shows the overall verdict.
-- **A pink outline** marks the target LAZY will hit next. Hover over LAZY on PC to see its name.
-- **LAZY turns grey** when nothing is worth hitting or you're short on nerve.
+- **A blue outline** marks the target Lazy Pick will hit next. Hover over the button on PC to see its name.
+- **A purple ring** marks unique-outcome targets. **A green ring** marks Cyclists.
+- **Lazy Pick fades out** when nothing is worth hitting or you're short on nerve.
 
-## Settings (⚙ next to LAZY)
+## Settings (the box under the title bar)
 
-- Turn colors on or off
-- **Min/Max level**: dims targets outside the range. LAZY never picks dimmed targets.
-- **Big LAZY button at bottom**: easier to tap on a phone
-- **Most profit first**: only works if another script writes target values onto the page (Lazy Crimes' author has one)
+Click its title line or ⚙ to minimize it. It remembers whether it was open.
 
-Settings are saved separately in each browser (PC and PDA each keep their own).
+- **Show:** colors, unique stars (Lazy Pick also prefers starred targets), Cyclist ring, skill gain on rows.
+- **Lazy picks:**
+  - Min/Max level dims targets outside the range.
+  - Most profit first needs another script that writes values onto the page.
+  - Lock "skip" targets blocks Torn's Pickpocket button on those rows until you tap 🔒.
+  - Big Lazy Pick button at bottom is easier to tap on a phone.
+- **Merit hunt:**
+  - Slim Pickings: only Skinny targets, with a streak counter.
+  - Pig Rustler: Lazy Pick goes for a running police officer first.
+- **Dim these builds:** pick body types to skip.
+- **Stats (this browser only):** tries, success rate, cash, average skill gain per target and per target + activity, items found, and merit counters. Stats has its own minimize line and a two-tap reset.
 
-## How LAZY picks
+Settings and stats are saved separately in each browser (PC and PDA each keep their own) and never sent anywhere.
 
-1. It skips targets whose Pickpocket button is greyed out, dimmed targets, "skip" targets, and too-hard targets.
-2. It takes the best verdict left: best, then easy, then too easy.
-3. On a tie, it takes the most profitable target if that setting is on. Otherwise it takes the one highest on Torn's list.
+## How Lazy Pick chooses
 
-Install link: **https://scripts.lazer.fyi/lazy-pickpocket.user.js** (also listed on https://lazer.fyi).
+1. It skips:
+   - targets whose Pickpocket button is greyed out, picked or lost
+   - dimmed targets
+   - "skip" targets
+   - targets with under 3 seconds left
+2. It takes the best target left, in this order:
+   1. merit target (Pig Rustler mode)
+   2. verdict (best, then easy, then too easy)
+   3. unique star (if that setting is on)
+   4. ✓ combo
+   5. most profit (if that setting is on)
+   6. highest on Torn's list
 
 ## Install on PC (Tampermonkey)
 
-1. Open the install link above. Tampermonkey shows an Install page. Click **Install**.
+1. Open https://scripts.lazer.fyi/lazy-pickpocket.user.js. Tampermonkey shows an Install page. Click **Install**.
 2. Go to Crimes → Pickpocketing.
 
 Tampermonkey checks the same link for updates.
@@ -50,11 +73,22 @@ Tampermonkey checks the same link for updates.
 
 ## Don't run alongside
 
-Turn off **Pickpocket J.A.R.V.I.S.** and Lazy Crimes' pickpocket button. Otherwise you get two sets of colors and two LAZY buttons.
+Turn off other pickpocket scripts (**Pickpocket J.A.R.V.I.S.**, Lazy Crimes' pickpocket button, the TornTools pickpocketing filter). Otherwise you get two sets of colors and two one-click buttons.
+
+## Where the data comes from
+
+The tiers, avoid rules and ✓ combos follow what the community scripts and guides agree on (checked 11-28-2026):
+
+- TornTools' pickpocketing filter
+- Korbrm's and Galaaz86's pickpocketing color scripts
+- the Faction Training Playbook pickpocketing chart
 
 ## For developers
 
-- Source lives in `src/`. `dist/` is generated by `npm run build`, so never edit it by hand. Commit the rebuilt `dist/` with each change, because CI fails if it is stale.
+- Source lives in `src/`:
+  - `pickpocket-rules.js` and `pickpocket-stats.js` are pure and tested.
+  - `page-*.js` and `page.js` handle the page.
+- `dist/` is generated by `npm run build`, so never edit it by hand. Commit the rebuilt `dist/` with each change, because CI fails if it is stale.
 - scripts.lazer.fyi serves `dist/lazy-pickpocket.user.js` from this repo's `main` branch, so merging to `main` releases it. Bump `version` in `package.json` with each release so Tampermonkey sees the update.
 - `npm run check`: format check, lint (zero warnings), tests, build.
 - Standards: `docs/engineering/` (see `PROJECT_STANDARDS.md`).
