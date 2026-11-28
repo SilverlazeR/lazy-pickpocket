@@ -74,8 +74,9 @@ describe('rating targets', () => {
   });
 
   it('opens a tier exactly at its start skill', () => {
-    assert.equal(rateTier('Cyclist', 89.9), 'tooHard');
-    assert.equal(rateTier('Cyclist', 90), 'ideal');
+    // Community cut-off: the Cyclist tier opens at 80 (Jarvis had 90).
+    assert.equal(rateTier('Cyclist', 79.9), 'tooHard');
+    assert.equal(rateTier('Cyclist', 80), 'ideal');
     assert.equal(rateTier('Drunk man', 1), 'ideal');
   });
 

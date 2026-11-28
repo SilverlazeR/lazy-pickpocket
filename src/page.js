@@ -1,181 +1,98 @@
-// Page side: reads Torn's pickpocket list, colors it, and runs the Lazy button.
+// Page side: colors Torn's pickpocket list, runs the Lazy button, and records attempts.
 // One click on Lazy = one click on one Torn "Pickpocket" button. Nothing repeats by itself.
+// Nothing makes sound or alerts: Torn's rules forbid scripts that "generate alerts".
 
 import {
   DEFAULT_SETTINGS,
-  LEVEL_STEPS,
-  activityFromIconOffset,
-  findMarkName,
-  isOutsideLevelRange,
   MARK_LEVELS,
   normalizeSettings,
-  parseActivity,
-  parseBuild,
-  parseNerve,
-  parseNerveCost,
-  parseSkill,
   pickBestTarget,
-  rateTarget,
+  shouldLockTarget,
 } from './pickpocket-rules.js';
+import { emptyStats, normalizeStats, recordAttempt, skillGainBetween } from './pickpocket-stats.js';
+import {
+  SELECTORS,
+  find,
+  isOnPickpocketPage,
+  readNerveShortfall,
+  readOutcome,
+  readSkillProgress,
+  readTarget,
+  readTargets,
+  readSkill,
+} from './page-read.js';
+import { COLORS, QUALITY_WORDS, createPanel, renderStats } from './page-panel.js';
+import { STYLES } from './page-styles.js';
 
 const LOG_TAG = '[LazyPP]';
 const SETTINGS_KEY = 'lazyPickpocket.settings';
+const STATS_KEY = 'lazyPickpocket.stats';
 const PAGE_CHECK_INTERVAL_MS = 300;
 const DOUBLE_TAP_GUARD_MS = 350;
-
-const COLORS = {
-  ideal: '#40AB24',
-  easy: '#82C370',
-  tooEasy: '#A4D497',
-  tooHard: '#fa8e8e',
-  unknown: '#DA85FF',
-};
-const QUALITY_WORDS = {
-  ideal: 'best',
-  easy: 'easy',
-  tooEasy: 'too easy',
-  tooHard: 'skip',
-  unknown: '?',
-};
-
-const SELECTORS = {
-  titleBar: '[class*="currentCrime__"] [class*="titleBar__"]',
-  crimeRoot: '[class*="currentCrime__"]',
-  option: '[class*="currentCrime__"] [class*="virtualItem__"] .crime-option',
-  title: '[class*="titleAndProps"] > div',
-  physical: '[class*="physicalProps"]',
-  activity: '[class*="activity__"]',
-  commitButton: '.commit-button',
-  commitSection: '[class*="commitButtonSection"]',
-  skillBar: '[class*="progressFill__"]',
-  nerve: '[class*="nerve__"] div > p:nth-of-type(2)',
-};
-
-const find = (selector, root = document) => root.querySelector(selector);
-const findAll = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const SKILL_SETTLE_MS = 2500; // Torn can update the skill bar a moment after the result
+const ATTEMPT_TIMEOUT_MS = 15000;
 
 // ---------------------------------------------------------------------------
-// Settings
+// Storage (validated on load; failures are logged, never thrown)
 // ---------------------------------------------------------------------------
 
-function loadSettings() {
+function loadJson(key, normalize, fallback) {
   try {
-    return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}'));
+    return normalize(JSON.parse(localStorage.getItem(key) ?? 'null'));
   } catch (error) {
-    console.warn(LOG_TAG, 'Could not read saved settings, using defaults.', error);
-    return { ...DEFAULT_SETTINGS };
+    console.warn(LOG_TAG, `Could not read ${key}, using defaults.`, error);
+    return fallback();
   }
 }
 
-function saveSettings(settings) {
+function saveJson(key, value) {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
-    console.warn(LOG_TAG, 'Could not save settings; they will reset on reload.', error);
+    console.warn(LOG_TAG, `Could not save ${key}; it will reset on reload.`, error);
   }
-}
-
-// ---------------------------------------------------------------------------
-// Reading the page
-// ---------------------------------------------------------------------------
-
-function isOnPickpocketPage() {
-  return window.location.hash.startsWith('#/pickpocketing');
-}
-
-function readSkill() {
-  const bar = find(SELECTORS.skillBar);
-  return parseSkill(bar?.getAttribute('aria-label') ?? null);
-}
-
-function readNerveShortfall() {
-  const nerve = parseNerve(find(SELECTORS.nerve)?.textContent ?? null);
-  const cost = parseNerveCost(
-    find(`${SELECTORS.crimeRoot} ${SELECTORS.commitButton}`)?.textContent,
-  );
-  return nerve !== null && nerve < cost;
-}
-
-function readActivityName(activityEl) {
-  const fromText = parseActivity(activityEl.textContent);
-  if (fromText) {
-    return fromText;
-  }
-  // Narrow layouts can show only the icon; read its sprite position instead.
-  for (const node of [activityEl, ...findAll('*', activityEl)]) {
-    const name = activityFromIconOffset(window.getComputedStyle(node).backgroundPosition);
-    if (name) {
-      return name;
-    }
-  }
-  return '';
-}
-
-function isButtonReady(button) {
-  return (
-    Boolean(button) &&
-    !button.classList.contains('disabled') &&
-    button.getAttribute('aria-disabled') !== 'true' &&
-    !button.disabled
-  );
-}
-
-function readTarget(option, skill, settings) {
-  const titleEl = find(SELECTORS.title, option);
-  const markName = findMarkName(titleEl?.textContent);
-  if (!markName) {
-    return null;
-  }
-  const buildEl = find(SELECTORS.physical, option);
-  const activityEl = find(SELECTORS.activity, option);
-  const build = parseBuild(buildEl?.textContent);
-  const activity = activityEl ? readActivityName(activityEl) : '';
-  const button = find(SELECTORS.commitButton, option);
-  const profitText = option.closest('[class*="virtualItem__"]')?.getAttribute('data-hf-value');
-  const profit = profitText ? Number(profitText) : null;
-
-  return {
-    ...rateTarget({ markName, build, activity, skill }),
-    option,
-    titleEl,
-    buildEl,
-    activityEl,
-    button,
-    markName,
-    isReady: isButtonReady(button),
-    isFilteredOut: isOutsideLevelRange(markName, settings),
-    profit: Number.isFinite(profit) ? profit : null,
-  };
-}
-
-function readTargets(settings) {
-  const skill = readSkill();
-  const targets = findAll(SELECTORS.option)
-    .map((option) => readTarget(option, skill, settings))
-    .filter(Boolean);
-  return { skill, targets };
 }
 
 // ---------------------------------------------------------------------------
 // Drawing on Torn's rows
 // ---------------------------------------------------------------------------
 
-function setText(el, text) {
+function setText(node, text) {
   // Only write when changed, so our own edits do not wake the page watcher again.
-  if (el.textContent !== text) {
-    el.textContent = text;
+  if (node.textContent !== text) {
+    node.textContent = text;
   }
 }
 
-function drawLevelTag(target) {
-  let tag = find('.lazy-pickpocket-target__level', target.titleEl);
-  if (!tag) {
-    tag = document.createElement('span');
-    tag.className = 'lazy-pickpocket-target__level';
-    target.titleEl.append(tag);
+function ensureChild(parent, className, tag = 'span') {
+  let child = find(`.${className}`, parent);
+  if (!child) {
+    child = document.createElement(tag);
+    child.className = className;
+    parent.append(child);
   }
-  // The verdict word means the meaning never depends on color alone.
-  setText(tag, ` (${MARK_LEVELS[target.markName]} · ${QUALITY_WORDS[target.quality]})`);
+  return child;
+}
+
+function describeTarget(target, { settings, gainText }) {
+  const parts = [String(MARK_LEVELS[target.markName]), QUALITY_WORDS[target.quality]];
+  if (target.isMeritTarget) {
+    parts.push('🐷 merit');
+  }
+  if (target.isGoodCombo) {
+    parts.push('✓');
+  }
+  if (settings.unique && target.hasUnique) {
+    parts.push('★ unique');
+  }
+  if (target.state) {
+    parts.push(target.state);
+  }
+  if (settings.showGain && gainText) {
+    parts.push(gainText);
+  }
+  // The words mean the verdict never depends on color alone.
+  return ` (${parts.join(' · ')})`;
 }
 
 function drawColors(target, isColorOn) {
@@ -189,77 +106,54 @@ function drawColors(target, isColorOn) {
   }
   const section = find(SELECTORS.commitSection, target.option);
   if (section) {
-    section.style.backgroundColor = pick(true, COLORS[target.quality]);
+    const quality = target.isMeritTarget ? 'ideal' : target.quality;
+    section.style.backgroundColor = pick(true, COLORS[quality]);
   }
 }
 
-function drawTargets(targets, best, settings) {
-  for (const target of targets) {
-    // Dim instead of hide: Torn's list keeps a fixed slot per row, so hiding leaves blank gaps.
-    target.option.classList.toggle('lazy-pickpocket-target--filtered', target.isFilteredOut);
-    target.option.classList.toggle('lazy-pickpocket-target--next', target === best);
-    drawLevelTag(target);
-    drawColors(target, settings.color);
+function drawLock(target, isLocked, onUnlock) {
+  const existing = find('.lazy-pickpocket-target__lock', target.titleEl);
+  if (!isLocked) {
+    existing?.remove();
+    return;
+  }
+  if (!existing) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'lazy-pickpocket-target__lock';
+    button.textContent = '🔒';
+    button.setAttribute('aria-label', `Unlock ${target.markName} so its Pickpocket button works`);
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onUnlock(target.option);
+    });
+    target.titleEl.append(button);
   }
 }
 
-// ---------------------------------------------------------------------------
-// Lazy button and settings panel
-// ---------------------------------------------------------------------------
-
-function createCheckbox({ settings, onChange }, key, labelText) {
-  const label = document.createElement('label');
-  label.className = 'lazy-pickpocket__field';
-  const input = document.createElement('input');
-  input.type = 'checkbox';
-  input.checked = settings[key];
-  input.addEventListener('change', () => onChange(key, input.checked));
-  label.append(input, ` ${labelText}`);
-  return label;
-}
-
-function createLevelSelect({ settings, onChange }, key, labelText) {
-  const label = document.createElement('label');
-  label.className = 'lazy-pickpocket__field';
-  const select = document.createElement('select');
-  for (const level of LEVEL_STEPS) {
-    select.append(new Option(String(level), String(level)));
-  }
-  select.value = String(settings[key]);
-  select.addEventListener('change', () => onChange(key, Number(select.value)));
-  label.append(`${labelText} `, select);
-  return label;
-}
-
-function createLegend() {
-  const legend = document.createElement('div');
-  legend.className = 'lazy-pickpocket__legend';
-  for (const quality of ['ideal', 'easy', 'tooEasy', 'tooHard']) {
-    const chip = document.createElement('span');
-    chip.className = 'lazy-pickpocket__chip';
-    chip.style.backgroundColor = COLORS[quality];
-    chip.textContent = QUALITY_WORDS[quality];
-    legend.append(chip);
-  }
-  return legend;
-}
-
-function createPanel(settings, onChange) {
-  const form = { settings, onChange };
-  const panel = document.createElement('div');
-  panel.className = 'lazy-pickpocket__panel';
-  panel.id = 'lazy-pickpocket-settings';
-  panel.hidden = true;
-  panel.append(
-    createCheckbox(form, 'color', 'Color targets'),
-    createCheckbox(form, 'profit', 'Most profit first (needs a value script)'),
-    createCheckbox(form, 'bigButton', 'Big Lazy button at bottom (phone)'),
-    createLevelSelect(form, 'min', 'Min level'),
-    createLevelSelect(form, 'max', 'Max level'),
-    createLegend(),
+function drawRow(target, { best, settings, gainText, isLocked, onUnlock }) {
+  const classes = target.option.classList;
+  // Dim instead of hide: Torn's list keeps a fixed slot per row, so hiding leaves blank gaps.
+  classes.toggle('lazy-pickpocket-target--filtered', target.isFilteredOut);
+  classes.toggle('lazy-pickpocket-target--next', target === best);
+  classes.toggle('lazy-pickpocket-target--unique', settings.unique && target.hasUnique);
+  classes.toggle(
+    'lazy-pickpocket-target--cyclist',
+    settings.cyclistRing && target.markName === 'Cyclist' && !target.state,
   );
-  return panel;
+  classes.toggle('lazy-pickpocket-target--locked', isLocked);
+  setText(
+    ensureChild(target.titleEl, 'lazy-pickpocket-target__level'),
+    describeTarget(target, { settings, gainText }),
+  );
+  drawLock(target, isLocked, onUnlock);
+  drawColors(target, settings.color);
 }
+
+// ---------------------------------------------------------------------------
+// Lazy button
+// ---------------------------------------------------------------------------
 
 function createButton(className, text) {
   const button = document.createElement('button');
@@ -269,27 +163,28 @@ function createButton(className, text) {
   return button;
 }
 
-function createControls(settings, onChange, onLazy) {
+function createControls(settings, { onChange, onLazy }) {
   const bar = document.createElement('div');
   bar.className = 'lazy-pickpocket';
   const lazyButton = createButton('lazy-pickpocket__lazy', 'Lazy');
   lazyButton.addEventListener('click', onLazy);
   const gearButton = createButton('lazy-pickpocket__gear', '⚙');
-  gearButton.setAttribute('aria-label', 'Lazy Pickpocket settings');
+  gearButton.setAttribute('aria-label', 'Lazy Pickpocket settings and stats');
   gearButton.setAttribute('aria-controls', 'lazy-pickpocket-settings');
   gearButton.setAttribute('aria-expanded', 'false');
-  const panel = createPanel(settings, onChange);
+  const { panel, statsArea } = createPanel(settings, onChange);
   gearButton.addEventListener('click', () => {
     panel.hidden = !panel.hidden;
     gearButton.setAttribute('aria-expanded', String(!panel.hidden));
   });
   bar.append(lazyButton, gearButton);
-  return { bar, panel, lazyButton };
+  return { bar, panel, statsArea, lazyButton };
 }
 
 function describeNext(best, skill) {
   const skillText = skill === null ? '' : ` (skill ${skill})`;
-  return `Lazy: next is ${best.markName}, ${QUALITY_WORDS[best.quality]}${skillText}`;
+  const why = best.isMeritTarget ? 'merit target' : QUALITY_WORDS[best.quality];
+  return `Lazy: next is ${best.markName}, ${why}${skillText}`;
 }
 
 function drawLazyButton(lazyButton, { best, skill, isLowNerve, isBig }) {
@@ -307,40 +202,70 @@ function drawLazyButton(lazyButton, { best, skill, isLowNerve, isBig }) {
   lazyButton.setAttribute('aria-label', description);
 }
 
-function shake(button) {
-  button.classList.remove('lazy-pickpocket__lazy--shake');
-  void button.offsetWidth; // restart the animation
-  button.classList.add('lazy-pickpocket__lazy--shake');
+function shake(node) {
+  node.classList.remove('lazy-pickpocket--shake');
+  void node.offsetWidth; // restart the animation
+  node.classList.add('lazy-pickpocket--shake');
+}
+
+// ---------------------------------------------------------------------------
+// Attempts: watch clicks on Torn's buttons (ours or the player's) and read the result
+// ---------------------------------------------------------------------------
+
+/**
+ * @param {{ getSettings: () => object, onRecorded: (attempt: object) => void,
+ *   requestPaint: () => void }} hooks
+ */
+function createAttemptTracker({ getSettings, onRecorded, requestPaint }) {
+  const pending = new Map(); // option element → attempt in progress
+  const gains = new Map(); // target signature → "+0.05 skill"
+
+  function start(option) {
+    const target = readTarget(option, readSkill(), getSettings());
+    if (!target || pending.has(option)) {
+      return;
+    }
+    pending.set(option, { target, skillBefore: readSkillProgress(), startedAt: Date.now() });
+  }
+
+  function finish(option, attempt) {
+    pending.delete(option);
+    const skillGain = skillGainBetween(attempt.skillBefore, readSkillProgress());
+    if (skillGain !== null) {
+      gains.set(attempt.target.signature, `+${skillGain.toFixed(2)} skill`);
+    }
+    const { markName, build, activity } = attempt.target;
+    onRecorded({ markName, build, activity, ...attempt.outcome, skillGain });
+  }
+
+  function check() {
+    const now = Date.now();
+    for (const [option, attempt] of pending) {
+      attempt.outcome ??= readOutcome(option);
+      if (!attempt.outcome) {
+        if (now - attempt.startedAt > ATTEMPT_TIMEOUT_MS) {
+          pending.delete(option); // no result ever showed; drop it rather than guess
+        }
+        continue;
+      }
+      attempt.outcomeAt ??= now;
+      const skillMoved = readSkillProgress() !== attempt.skillBefore;
+      if (skillMoved || now - attempt.outcomeAt >= SKILL_SETTLE_MS) {
+        finish(option, attempt);
+      } else if (!attempt.isRecheckQueued) {
+        attempt.isRecheckQueued = true; // one repaint later in case the page goes quiet
+        window.setTimeout(requestPaint, SKILL_SETTLE_MS);
+      }
+    }
+  }
+
+  return { start, check, gainFor: (signature) => gains.get(signature) };
 }
 
 // ---------------------------------------------------------------------------
 // Wiring
 // ---------------------------------------------------------------------------
 
-function paintList(settings, lazyButton) {
-  const { skill, targets } = readTargets(settings);
-  const best = pickBestTarget(targets, { preferProfit: settings.profit });
-  drawTargets(targets, best, settings);
-  drawLazyButton(lazyButton, {
-    best,
-    skill,
-    isLowNerve: readNerveShortfall(),
-    isBig: settings.bigButton,
-  });
-}
-
-/** Clicks Torn's button for the best target. Returns false (and shakes Lazy) when there is none. */
-function commitBestTarget(settings, lazyButton) {
-  const best = pickBestTarget(readTargets(settings).targets, { preferProfit: settings.profit });
-  if (!best || readNerveShortfall()) {
-    shake(lazyButton);
-    return false;
-  }
-  best.button.click();
-  return true;
-}
-
-/** Watches Torn's crime list and calls `onChange` when it changes. */
 function createListWatcher(onChange) {
   let observer = null;
   let watchedRoot = null;
@@ -358,7 +283,7 @@ function createListWatcher(onChange) {
         subtree: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ['class', 'disabled', 'aria-disabled'],
+        attributeFilter: ['class', 'disabled', 'aria-disabled', 'aria-label'],
       });
       onChange();
     },
@@ -370,23 +295,165 @@ function createListWatcher(onChange) {
   };
 }
 
+function createState() {
+  const state = {
+    settings: loadJson(SETTINGS_KEY, normalizeSettings, () => ({ ...DEFAULT_SETTINGS })),
+    stats: loadJson(STATS_KEY, normalizeStats, emptyStats),
+    unlocked: new Map(), // option element → signature the player unlocked
+    controls: null,
+  };
+  state.isLocked = (target) =>
+    shouldLockTarget(target, state.settings) &&
+    state.unlocked.get(target.option) !== target.signature;
+  return state;
+}
+
+function paintList(state, tracker, onUnlock) {
+  tracker.check();
+  const { settings, controls } = state;
+  const { skill, targets } = readTargets(settings);
+  const best = pickBestTarget(targets, {
+    preferProfit: settings.profit,
+    preferUnique: settings.unique,
+  });
+  for (const target of targets) {
+    const gainText = tracker.gainFor(target.signature);
+    drawRow(target, { best, settings, gainText, isLocked: state.isLocked(target), onUnlock });
+  }
+  drawLazyButton(controls.lazyButton, {
+    best,
+    skill,
+    isLowNerve: readNerveShortfall(),
+    isBig: settings.bigButton,
+  });
+}
+
+/** Clicks Torn's button for the best target. Returns false (and shakes Lazy) when there is none. */
+function commitBestTarget(settings, lazyButton) {
+  const { targets } = readTargets(settings);
+  const best = pickBestTarget(targets, {
+    preferProfit: settings.profit,
+    preferUnique: settings.unique,
+  });
+  if (!best || readNerveShortfall()) {
+    shake(lazyButton);
+    return false;
+  }
+  best.button.click();
+  return true;
+}
+
+/** Keeps attempt stats in memory and storage, and redraws the stats view. */
+function createStatsKeeper(state) {
+  function refresh() {
+    if (state.controls) {
+      renderStats(state.controls.statsArea, state.stats, reset);
+    }
+  }
+  function reset() {
+    state.stats = emptyStats();
+    saveJson(STATS_KEY, state.stats);
+    refresh();
+  }
+  function record(attempt) {
+    if (state.settings.trackStats) {
+      state.stats = recordAttempt(state.stats, attempt);
+      saveJson(STATS_KEY, state.stats);
+      refresh();
+    }
+  }
+  return { record, refresh };
+}
+
+/**
+ * Capture-phase click handler for Torn's Pickpocket buttons. It runs before Torn's own
+ * handler, so a locked row's click never reaches Torn. Other clicks start attempt tracking.
+ */
+function createClickGuard(tracker) {
+  return function onAnyClick(event) {
+    const button = event.target.closest?.(SELECTORS.commitButton);
+    const option = button?.closest('.crime-option');
+    if (!option || !isOnPickpocketPage()) {
+      return;
+    }
+    if (option.classList.contains('lazy-pickpocket-target--locked')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      shake(option);
+      return;
+    }
+    tracker.start(option);
+  };
+}
+
+/**
+ * Puts the Lazy controls into Torn's title bar while the pickpocket page is open, and takes
+ * them out when it is not. Torn's crimes page is a single-page app, so this runs on a timer.
+ */
+function createPageCheck(state, { listWatcher, onMount, createControlsForPage }) {
+  function mount() {
+    const titleBar = find(SELECTORS.titleBar);
+    if (!titleBar) {
+      return false;
+    }
+    state.controls = createControlsForPage();
+    titleBar.insertBefore(state.controls.bar, titleBar.children[1] ?? null);
+    titleBar.after(state.controls.panel);
+    onMount();
+    return true;
+  }
+
+  function unmount() {
+    listWatcher.stop();
+    state.controls?.bar.remove();
+    state.controls?.panel.remove();
+    state.controls = null;
+  }
+
+  return function checkPage() {
+    if (!isOnPickpocketPage()) {
+      unmount();
+      return;
+    }
+    if (state.controls && !document.body.contains(state.controls.bar)) {
+      unmount();
+    }
+    if (state.controls || mount()) {
+      listWatcher.watch();
+    }
+  };
+}
+
 function createApp() {
-  let settings = loadSettings();
-  let controls = null;
+  const state = createState();
   let isPaintQueued = false;
   let blockClicksUntil = 0;
   const listWatcher = createListWatcher(queuePaint);
+  const statsKeeper = createStatsKeeper(state);
+  const tracker = createAttemptTracker({
+    getSettings: () => state.settings,
+    requestPaint: queuePaint,
+    onRecorded: statsKeeper.record,
+  });
+
+  function unlock(option) {
+    const target = readTarget(option, readSkill(), state.settings);
+    if (target) {
+      state.unlocked.set(option, target.signature);
+      queuePaint();
+    }
+  }
 
   function queuePaint() {
-    if (isPaintQueued || !controls) {
+    if (isPaintQueued || !state.controls) {
       return;
     }
     isPaintQueued = true;
     requestAnimationFrame(() => {
       isPaintQueued = false;
       try {
-        if (controls) {
-          paintList(settings, controls.lazyButton);
+        if (state.controls) {
+          paintList(state, tracker, unlock);
         }
       } catch (error) {
         console.warn(LOG_TAG, 'Could not update the pickpocket list.', error);
@@ -395,8 +462,8 @@ function createApp() {
   }
 
   function onSettingChange(key, value) {
-    settings = normalizeSettings({ ...settings, [key]: value });
-    saveSettings(settings);
+    state.settings = normalizeSettings({ ...state.settings, [key]: value });
+    saveJson(SETTINGS_KEY, state.settings);
     queuePaint();
   }
 
@@ -405,86 +472,21 @@ function createApp() {
     if (Date.now() < blockClicksUntil) {
       return; // accidental double tap
     }
-    if (commitBestTarget(settings, controls.lazyButton)) {
+    if (commitBestTarget(state.settings, state.controls.lazyButton)) {
       blockClicksUntil = Date.now() + DOUBLE_TAP_GUARD_MS;
       queuePaint();
     }
   }
 
-  function mount() {
-    const titleBar = find(SELECTORS.titleBar);
-    if (!titleBar) {
-      return false;
-    }
-    controls = createControls(settings, onSettingChange, onLazyClick);
-    titleBar.insertBefore(controls.bar, titleBar.children[1] ?? null);
-    titleBar.after(controls.panel);
-    return true;
-  }
+  const checkPage = createPageCheck(state, {
+    listWatcher,
+    onMount: statsKeeper.refresh,
+    createControlsForPage: () =>
+      createControls(state.settings, { onChange: onSettingChange, onLazy: onLazyClick }),
+  });
 
-  function unmount() {
-    listWatcher.stop();
-    controls?.bar.remove();
-    controls?.panel.remove();
-    controls = null;
-  }
-
-  // Torn's crimes page is a single-page app, so check where we are on a short timer.
-  function checkPage() {
-    if (!isOnPickpocketPage()) {
-      unmount();
-      return;
-    }
-    if (controls && !document.body.contains(controls.bar)) {
-      unmount();
-    }
-    if (controls || mount()) {
-      listWatcher.watch();
-    }
-  }
-
-  return { checkPage };
+  return { checkPage, onAnyClick: createClickGuard(tracker) };
 }
-
-const STYLES = `
-  .lazy-pickpocket { display: flex; gap: 0.4em; align-items: center; margin-inline-start: 0.5em; }
-  .lazy-pickpocket__lazy {
-    min-width: 24px; min-height: 24px; padding: 0.3em 1.2em; border: 0; border-radius: 1.5em;
-    background: #f783ac; color: #222; font-weight: bold; text-transform: uppercase;
-    cursor: pointer; touch-action: manipulation;
-  }
-  .lazy-pickpocket__lazy--off { background: #d3d3d3; }
-  .lazy-pickpocket__lazy--big {
-    position: fixed; inset-inline-end: 14px; inset-block-end: 80px; z-index: 99999;
-    padding: 1em 1.6em; font-size: 1.3em; box-shadow: 0 3px 10px rgb(0 0 0 / 40%);
-  }
-  .lazy-pickpocket__lazy--shake { animation: lazy-pickpocket-shake 0.4s ease-in-out; }
-  .lazy-pickpocket__gear {
-    min-width: 24px; min-height: 24px; padding: 0.1em 0.3em; border: 0;
-    background: none; color: inherit; font-size: 1.2em; cursor: pointer;
-  }
-  .lazy-pickpocket__lazy:focus-visible, .lazy-pickpocket__gear:focus-visible {
-    outline: 2px solid #f783ac; outline-offset: 2px;
-  }
-  .lazy-pickpocket__panel:not([hidden]) {
-    display: flex; flex-wrap: wrap; gap: 0.6em 1.2em; margin-block: 0.3em; padding: 0.6em 0.8em;
-    border-radius: 6px; background: rgb(127 127 127 / 12%); font-size: 0.9em;
-  }
-  .lazy-pickpocket__field { display: flex; align-items: center; gap: 0.3em; min-height: 24px; }
-  .lazy-pickpocket__legend { display: flex; flex-wrap: wrap; gap: 0.3em; }
-  .lazy-pickpocket__chip { padding: 0.1em 0.5em; border-radius: 4px; color: #111; }
-  .lazy-pickpocket-target__level { opacity: 0.8; font-size: 0.9em; }
-  .crime-option.lazy-pickpocket-target--filtered { opacity: 0.35; }
-  .crime-option.lazy-pickpocket-target--next { outline: 2px solid #f783ac; outline-offset: -2px; }
-  @keyframes lazy-pickpocket-shake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-4px); }
-    75% { transform: translateX(4px); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .lazy-pickpocket__lazy--shake { animation: none; background: #d3d3d3; }
-  }
-`;
 
 /** Starts the userscript. Called once by the built file. */
 export function startLazyPickpocket() {
@@ -497,6 +499,7 @@ export function startLazyPickpocket() {
   document.head.append(style);
 
   const app = createApp();
+  document.addEventListener('click', app.onAnyClick, true);
   // Runs for the life of the tab, same as Torn's own page; it only reads the URL when idle.
   window.setInterval(app.checkPage, PAGE_CHECK_INTERVAL_MS);
   window.addEventListener('hashchange', app.checkPage);

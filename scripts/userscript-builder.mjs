@@ -39,12 +39,25 @@ export function stripExports(source) {
   return source.replace(/^export\s+(?=(?:async\s+)?function|const|let|class)/gm, '');
 }
 
+/** Source files in dependency order: each file may only use names from files before it. */
+export const SOURCE_FILES = [
+  'src/pickpocket-rules.js',
+  'src/pickpocket-stats.js',
+  'src/page-read.js',
+  'src/page-panel.js',
+  'src/page-styles.js',
+  'src/page.js',
+];
+
 /**
- * @param {{ version: string, rulesSource: string, pageSource: string }} parts
+ * @param {{ version: string, sources: string[] }} parts  `sources` in SOURCE_FILES order.
  * @returns {string}
  */
-export function buildUserscript({ version, rulesSource, pageSource }) {
-  const body = [stripExports(rulesSource), stripExports(stripImports(pageSource))].join('\n');
+export function buildUserscript({ version, sources }) {
+  if (!Array.isArray(sources) || sources.length === 0) {
+    throw new Error('No source files given to the userscript build.');
+  }
+  const body = sources.map((source) => stripExports(stripImports(source))).join('\n');
   if (/^\s*(?:import|export)\s/m.test(body)) {
     throw new Error('A module import or export was left in the userscript body.');
   }
