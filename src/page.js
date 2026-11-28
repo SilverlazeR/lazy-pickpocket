@@ -23,6 +23,7 @@ import {
 } from './page-read.js';
 import { COLORS, QUALITY_WORDS, createPanel, renderStats } from './page-panel.js';
 import { STYLES } from './page-styles.js';
+import { isOnItemsPage, startItemsPage } from './items-page.js';
 
 const LOG_TAG = '[LazyPP]';
 const SETTINGS_KEY = 'lazyPickpocket.settings';
@@ -496,6 +497,10 @@ export function startLazyPickpocket() {
     return;
   }
   window.lazyPickpocketStarted = true;
+  if (isOnItemsPage()) {
+    startItemsPage();
+    return;
+  }
   const style = document.createElement('style');
   style.textContent = STYLES;
   document.head.append(style);

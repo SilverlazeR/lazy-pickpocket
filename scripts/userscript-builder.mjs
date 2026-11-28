@@ -15,10 +15,13 @@ export function buildHeader(version) {
     '// @name         Lazy Pickpocket',
     '// @namespace    lazer.fyi',
     `// @version      ${version}`,
-    '// @description  Colors pickpocket targets by how good they are for your skill, plus a Lazy button that picks the best one. One click = one pickpocket. Works on PC and Torn PDA.',
+    '// @description  Colors pickpocket targets by how good they are for your skill, plus a Lazy Pick button that picks the best one (one click = one pickpocket). Shows the nerve alcohol and Cannabis give on the Items page. Works on PC and Torn PDA.',
     '// @author       LazeR',
     '// @match        https://www.torn.com/page.php?sid=crimes*',
+    '// @match        https://www.torn.com/item.php*',
     '// @grant        none',
+    // Only used when the player adds their own API key (optional nerve boosts on the Items page).
+    '// @connect      api.torn.com',
     `// @downloadURL  ${INSTALL_URL}`,
     `// @updateURL    ${INSTALL_URL}`,
     '// @run-at       document-end',
@@ -43,9 +46,11 @@ export function stripExports(source) {
 export const SOURCE_FILES = [
   'src/pickpocket-rules.js',
   'src/pickpocket-stats.js',
+  'src/nerve-items.js',
   'src/page-read.js',
   'src/page-panel.js',
   'src/page-styles.js',
+  'src/items-page.js',
   'src/page.js',
 ];
 
