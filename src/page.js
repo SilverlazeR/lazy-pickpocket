@@ -1,5 +1,5 @@
-// Page side: colors Torn's pickpocket list, runs the Lazy button, and records attempts.
-// One click on Lazy = one click on one Torn "Pickpocket" button. Nothing repeats by itself.
+// Page side: colors Torn's pickpocket list, runs the Lazy Pick button, and records attempts.
+// One click on Lazy Pick = one click on one Torn "Pickpocket" button. Nothing repeats by itself.
 // Nothing makes sound or alerts: Torn's rules forbid scripts that "generate alerts".
 
 import {
@@ -152,7 +152,7 @@ function drawRow(target, { best, settings, gainText, isLocked, onUnlock }) {
 }
 
 // ---------------------------------------------------------------------------
-// Lazy button
+// Lazy Pick button
 // ---------------------------------------------------------------------------
 
 function createButton(className, text) {
@@ -166,7 +166,8 @@ function createButton(className, text) {
 function createControls(settings, { onChange, onLazy }) {
   const bar = document.createElement('div');
   bar.className = 'lazy-pickpocket';
-  const lazyButton = createButton('lazy-pickpocket__lazy', 'Lazy');
+  // torn-btn is Torn's own button class, so it looks native to the page.
+  const lazyButton = createButton('torn-btn lazy-pickpocket__lazy', 'Lazy Pick');
   lazyButton.addEventListener('click', onLazy);
   const gearButton = createButton('lazy-pickpocket__gear', '⚙');
   gearButton.setAttribute('aria-label', 'Lazy Pickpocket settings and stats');
@@ -185,7 +186,7 @@ function createControls(settings, { onChange, onLazy }) {
 function describeNext(best, skill) {
   const skillText = skill === null ? '' : ` (skill ${skill})`;
   const why = best.isMeritTarget ? 'merit target' : QUALITY_WORDS[best.quality];
-  return `Lazy: next is ${best.markName}, ${why}${skillText}`;
+  return `Lazy Pick: next is ${best.markName}, ${why}${skillText}`;
 }
 
 function drawLazyButton(lazyButton, { best, skill, isLowNerve, isBig }) {
@@ -193,9 +194,9 @@ function drawLazyButton(lazyButton, { best, skill, isLowNerve, isBig }) {
   lazyButton.classList.toggle('lazy-pickpocket__lazy--off', isOff);
   lazyButton.classList.toggle('lazy-pickpocket__lazy--big', isBig);
   lazyButton.setAttribute('aria-disabled', String(isOff));
-  let description = 'Lazy: no good target right now';
+  let description = 'Lazy Pick: no good target right now';
   if (isLowNerve) {
-    description = 'Lazy: not enough nerve';
+    description = 'Lazy Pick: not enough nerve';
   } else if (best) {
     description = describeNext(best, skill);
   }
@@ -329,7 +330,7 @@ function paintList(state, tracker, onUnlock) {
   });
 }
 
-/** Clicks Torn's button for the best target. Returns false (and shakes Lazy) when there is none. */
+/** Clicks Torn's button for the best target. Returns false (and shakes the button) when there is none. */
 function commitBestTarget(settings, lazyButton) {
   const { targets } = readTargets(settings);
   const best = pickBestTarget(targets, {
@@ -388,7 +389,7 @@ function createClickGuard(tracker) {
 }
 
 /**
- * Puts the Lazy controls into Torn's title bar while the pickpocket page is open, and takes
+ * Puts the Lazy Pick controls into Torn's title bar while the pickpocket page is open, and takes
  * them out when it is not. Torn's crimes page is a single-page app, so this runs on a timer.
  */
 function createPageCheck(state, { listWatcher, onMount, createControlsForPage }) {

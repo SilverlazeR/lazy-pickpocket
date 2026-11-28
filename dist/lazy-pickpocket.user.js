@@ -29,8 +29,8 @@
  * @property {number} min           Lowest difficulty level picked (others are dimmed).
  * @property {number} max           Highest difficulty level picked.
  * @property {boolean} profit       Prefer the most profitable target on a tie.
- * @property {boolean} bigButton    Show the Lazy button large at the bottom of the screen.
- * @property {boolean} unique       Highlight unique-outcome targets and let Lazy prefer them.
+ * @property {boolean} bigButton    Show the Lazy Pick button large at the bottom of the screen.
+ * @property {boolean} unique       Highlight unique-outcome targets and let Lazy Pick prefer them.
  * @property {MeritMode} meritMode  Merit hunt: Slim Pickings (skinny) or Pig Rustler (running police).
  * @property {boolean} lockRisky    Block Torn's button on "skip" targets until the row is unlocked.
  * @property {boolean} cyclistRing  Ring Cyclist rows (no sound: Torn's rules forbid alerts).
@@ -158,7 +158,7 @@ const ACTIVITY_ICON_OFFSETS = {
 
 const QUALITY_RANK = { ideal: 3, easy: 2, tooEasy: 1 };
 
-/** Lazy skips targets about to walk off; one click plus Torn's reply takes a moment. */
+/** Lazy Pick skips targets about to walk off; one click plus Torn's reply takes a moment. */
 const MIN_SECONDS_LEFT = 3;
 
 const DEFAULT_SETTINGS = Object.freeze({
@@ -403,7 +403,7 @@ function rateTarget({ markName, build, activity, skill }) {
 }
 
 /**
- * Whether the settings take this target out of Lazy's choices (it is dimmed on the page).
+ * Whether the settings take this target out of Lazy Pick's choices (it is dimmed on the page).
  * @param {{ markName: string, build: string }} target
  * @param {Settings} settings
  */
@@ -963,18 +963,18 @@ function settingsGroups(form) {
     group(
       'Show',
       checkbox(form, 'color', 'Color targets'),
-      checkbox(form, 'unique', 'Unique-outcome stars (Lazy prefers them)'),
+      checkbox(form, 'unique', 'Unique-outcome stars (Lazy Pick prefers them)'),
       checkbox(form, 'cyclistRing', 'Ring Cyclists'),
       checkbox(form, 'showGain', 'Skill gain on rows'),
       legend(),
     ),
     group(
-      'Lazy picks',
+      'Lazy Pick',
       select(form, 'min', { labelText: 'Min level', options: levels, toValue: Number }),
       select(form, 'max', { labelText: 'Max level', options: levels, toValue: Number }),
       checkbox(form, 'profit', 'Most profit first (needs a value script)'),
       checkbox(form, 'lockRisky', 'Lock “skip” targets (tap 🔒 to unlock)'),
-      checkbox(form, 'bigButton', 'Big Lazy button at bottom (phone)'),
+      checkbox(form, 'bigButton', 'Big Lazy Pick button at bottom (phone)'),
     ),
     group(
       'Merit hunt',
@@ -1107,15 +1107,12 @@ function createPanel(settings, onChange) {
 
 const STYLES = `
   .lazy-pickpocket { display: flex; gap: 0.4em; align-items: center; margin-inline-start: 0.5em; }
-  .lazy-pickpocket__lazy {
-    min-width: 24px; min-height: 24px; padding: 0.3em 1.2em; border: 0; border-radius: 1.5em;
-    background: #f783ac; color: #222; font-weight: bold; text-transform: uppercase;
-    cursor: pointer; touch-action: manipulation;
-  }
-  .lazy-pickpocket__lazy--off { background: #d3d3d3; }
+  .lazy-pickpocket__lazy { min-height: 24px; touch-action: manipulation; }
+  .lazy-pickpocket__lazy--off { opacity: 0.5; }
   .lazy-pickpocket__lazy--big {
     position: fixed; inset-inline-end: 14px; inset-block-end: 80px; z-index: 99999;
-    padding: 1em 1.6em; font-size: 1.3em; box-shadow: 0 3px 10px rgb(0 0 0 / 40%);
+    height: auto; padding: 1em 1.6em; font-size: 1.3em; line-height: normal;
+    box-shadow: 0 3px 10px rgb(0 0 0 / 40%);
   }
   .lazy-pickpocket--shake { animation: lazy-pickpocket-shake 0.4s ease-in-out; }
   .lazy-pickpocket__gear {
@@ -1124,7 +1121,7 @@ const STYLES = `
   }
   .lazy-pickpocket__lazy:focus-visible, .lazy-pickpocket__gear:focus-visible,
   .lazy-pickpocket-target__lock:focus-visible {
-    outline: 2px solid #f783ac; outline-offset: 2px;
+    outline: 2px solid #4da3ff; outline-offset: 2px;
   }
   .lazy-pickpocket__panel {
     margin-block: 0.3em; padding: 0.3em 0.8em; border-radius: 6px;
@@ -1134,7 +1131,7 @@ const STYLES = `
     min-height: 24px; padding-block: 0.2em; font-weight: bold; cursor: pointer;
   }
   .lazy-pickpocket__panel-title:focus-visible, .lazy-pickpocket__stats-section-title:focus-visible {
-    outline: 2px solid #f783ac; outline-offset: 2px;
+    outline: 2px solid #4da3ff; outline-offset: 2px;
   }
   .lazy-pickpocket__panel-body { display: flex; flex-wrap: wrap; gap: 0.6em; padding-block: 0.3em; }
   .lazy-pickpocket__stats-section {
@@ -1171,7 +1168,7 @@ const STYLES = `
   .crime-option.lazy-pickpocket-target--locked [class*="commitButtonSection"] { opacity: 0.5; }
   .crime-option.lazy-pickpocket-target--unique { box-shadow: inset 0 0 0 3px #b06ee0; }
   .crime-option.lazy-pickpocket-target--cyclist { box-shadow: inset 0 0 0 3px #40ab24; }
-  .crime-option.lazy-pickpocket-target--next { outline: 2px solid #f783ac; outline-offset: -2px; }
+  .crime-option.lazy-pickpocket-target--next { outline: 2px solid #4da3ff; outline-offset: -2px; }
   @keyframes lazy-pickpocket-shake {
     0%, 100% { transform: translateX(0); }
     25% { transform: translateX(-4px); }
@@ -1182,8 +1179,8 @@ const STYLES = `
   }
 `;
 
-// Page side: colors Torn's pickpocket list, runs the Lazy button, and records attempts.
-// One click on Lazy = one click on one Torn "Pickpocket" button. Nothing repeats by itself.
+// Page side: colors Torn's pickpocket list, runs the Lazy Pick button, and records attempts.
+// One click on Lazy Pick = one click on one Torn "Pickpocket" button. Nothing repeats by itself.
 // Nothing makes sound or alerts: Torn's rules forbid scripts that "generate alerts".
 
 
@@ -1315,7 +1312,7 @@ function drawRow(target, { best, settings, gainText, isLocked, onUnlock }) {
 }
 
 // ---------------------------------------------------------------------------
-// Lazy button
+// Lazy Pick button
 // ---------------------------------------------------------------------------
 
 function createButton(className, text) {
@@ -1329,7 +1326,8 @@ function createButton(className, text) {
 function createControls(settings, { onChange, onLazy }) {
   const bar = document.createElement('div');
   bar.className = 'lazy-pickpocket';
-  const lazyButton = createButton('lazy-pickpocket__lazy', 'Lazy');
+  // torn-btn is Torn's own button class, so it looks native to the page.
+  const lazyButton = createButton('torn-btn lazy-pickpocket__lazy', 'Lazy Pick');
   lazyButton.addEventListener('click', onLazy);
   const gearButton = createButton('lazy-pickpocket__gear', '⚙');
   gearButton.setAttribute('aria-label', 'Lazy Pickpocket settings and stats');
@@ -1348,7 +1346,7 @@ function createControls(settings, { onChange, onLazy }) {
 function describeNext(best, skill) {
   const skillText = skill === null ? '' : ` (skill ${skill})`;
   const why = best.isMeritTarget ? 'merit target' : QUALITY_WORDS[best.quality];
-  return `Lazy: next is ${best.markName}, ${why}${skillText}`;
+  return `Lazy Pick: next is ${best.markName}, ${why}${skillText}`;
 }
 
 function drawLazyButton(lazyButton, { best, skill, isLowNerve, isBig }) {
@@ -1356,9 +1354,9 @@ function drawLazyButton(lazyButton, { best, skill, isLowNerve, isBig }) {
   lazyButton.classList.toggle('lazy-pickpocket__lazy--off', isOff);
   lazyButton.classList.toggle('lazy-pickpocket__lazy--big', isBig);
   lazyButton.setAttribute('aria-disabled', String(isOff));
-  let description = 'Lazy: no good target right now';
+  let description = 'Lazy Pick: no good target right now';
   if (isLowNerve) {
-    description = 'Lazy: not enough nerve';
+    description = 'Lazy Pick: not enough nerve';
   } else if (best) {
     description = describeNext(best, skill);
   }
@@ -1492,7 +1490,7 @@ function paintList(state, tracker, onUnlock) {
   });
 }
 
-/** Clicks Torn's button for the best target. Returns false (and shakes Lazy) when there is none. */
+/** Clicks Torn's button for the best target. Returns false (and shakes the button) when there is none. */
 function commitBestTarget(settings, lazyButton) {
   const { targets } = readTargets(settings);
   const best = pickBestTarget(targets, {
@@ -1551,7 +1549,7 @@ function createClickGuard(tracker) {
 }
 
 /**
- * Puts the Lazy controls into Torn's title bar while the pickpocket page is open, and takes
+ * Puts the Lazy Pick controls into Torn's title bar while the pickpocket page is open, and takes
  * them out when it is not. Torn's crimes page is a single-page app, so this runs on a timer.
  */
 function createPageCheck(state, { listWatcher, onMount, createControlsForPage }) {

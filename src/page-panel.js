@@ -97,18 +97,18 @@ function settingsGroups(form) {
     group(
       'Show',
       checkbox(form, 'color', 'Color targets'),
-      checkbox(form, 'unique', 'Unique-outcome stars (Lazy prefers them)'),
+      checkbox(form, 'unique', 'Unique-outcome stars (Lazy Pick prefers them)'),
       checkbox(form, 'cyclistRing', 'Ring Cyclists'),
       checkbox(form, 'showGain', 'Skill gain on rows'),
       legend(),
     ),
     group(
-      'Lazy picks',
+      'Lazy Pick',
       select(form, 'min', { labelText: 'Min level', options: levels, toValue: Number }),
       select(form, 'max', { labelText: 'Max level', options: levels, toValue: Number }),
       checkbox(form, 'profit', 'Most profit first (needs a value script)'),
       checkbox(form, 'lockRisky', 'Lock “skip” targets (tap 🔒 to unlock)'),
-      checkbox(form, 'bigButton', 'Big Lazy button at bottom (phone)'),
+      checkbox(form, 'bigButton', 'Big Lazy Pick button at bottom (phone)'),
     ),
     group(
       'Merit hunt',

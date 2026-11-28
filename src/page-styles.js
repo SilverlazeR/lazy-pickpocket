@@ -2,15 +2,12 @@
 
 export const STYLES = `
   .lazy-pickpocket { display: flex; gap: 0.4em; align-items: center; margin-inline-start: 0.5em; }
-  .lazy-pickpocket__lazy {
-    min-width: 24px; min-height: 24px; padding: 0.3em 1.2em; border: 0; border-radius: 1.5em;
-    background: #f783ac; color: #222; font-weight: bold; text-transform: uppercase;
-    cursor: pointer; touch-action: manipulation;
-  }
-  .lazy-pickpocket__lazy--off { background: #d3d3d3; }
+  .lazy-pickpocket__lazy { min-height: 24px; touch-action: manipulation; }
+  .lazy-pickpocket__lazy--off { opacity: 0.5; }
   .lazy-pickpocket__lazy--big {
     position: fixed; inset-inline-end: 14px; inset-block-end: 80px; z-index: 99999;
-    padding: 1em 1.6em; font-size: 1.3em; box-shadow: 0 3px 10px rgb(0 0 0 / 40%);
+    height: auto; padding: 1em 1.6em; font-size: 1.3em; line-height: normal;
+    box-shadow: 0 3px 10px rgb(0 0 0 / 40%);
   }
   .lazy-pickpocket--shake { animation: lazy-pickpocket-shake 0.4s ease-in-out; }
   .lazy-pickpocket__gear {
@@ -19,7 +16,7 @@ export const STYLES = `
   }
   .lazy-pickpocket__lazy:focus-visible, .lazy-pickpocket__gear:focus-visible,
   .lazy-pickpocket-target__lock:focus-visible {
-    outline: 2px solid #f783ac; outline-offset: 2px;
+    outline: 2px solid #4da3ff; outline-offset: 2px;
   }
   .lazy-pickpocket__panel {
     margin-block: 0.3em; padding: 0.3em 0.8em; border-radius: 6px;
@@ -29,7 +26,7 @@ export const STYLES = `
     min-height: 24px; padding-block: 0.2em; font-weight: bold; cursor: pointer;
   }
   .lazy-pickpocket__panel-title:focus-visible, .lazy-pickpocket__stats-section-title:focus-visible {
-    outline: 2px solid #f783ac; outline-offset: 2px;
+    outline: 2px solid #4da3ff; outline-offset: 2px;
   }
   .lazy-pickpocket__panel-body { display: flex; flex-wrap: wrap; gap: 0.6em; padding-block: 0.3em; }
   .lazy-pickpocket__stats-section {
@@ -66,7 +63,7 @@ export const STYLES = `
   .crime-option.lazy-pickpocket-target--locked [class*="commitButtonSection"] { opacity: 0.5; }
   .crime-option.lazy-pickpocket-target--unique { box-shadow: inset 0 0 0 3px #b06ee0; }
   .crime-option.lazy-pickpocket-target--cyclist { box-shadow: inset 0 0 0 3px #40ab24; }
-  .crime-option.lazy-pickpocket-target--next { outline: 2px solid #f783ac; outline-offset: -2px; }
+  .crime-option.lazy-pickpocket-target--next { outline: 2px solid #4da3ff; outline-offset: -2px; }
   @keyframes lazy-pickpocket-shake {
     0%, 100% { transform: translateX(0); }
     25% { transform: translateX(-4px); }

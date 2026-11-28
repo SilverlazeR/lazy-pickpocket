@@ -12,8 +12,8 @@
  * @property {number} min           Lowest difficulty level picked (others are dimmed).
  * @property {number} max           Highest difficulty level picked.
  * @property {boolean} profit       Prefer the most profitable target on a tie.
- * @property {boolean} bigButton    Show the Lazy button large at the bottom of the screen.
- * @property {boolean} unique       Highlight unique-outcome targets and let Lazy prefer them.
+ * @property {boolean} bigButton    Show the Lazy Pick button large at the bottom of the screen.
+ * @property {boolean} unique       Highlight unique-outcome targets and let Lazy Pick prefer them.
  * @property {MeritMode} meritMode  Merit hunt: Slim Pickings (skinny) or Pig Rustler (running police).
  * @property {boolean} lockRisky    Block Torn's button on "skip" targets until the row is unlocked.
  * @property {boolean} cyclistRing  Ring Cyclist rows (no sound: Torn's rules forbid alerts).
@@ -141,7 +141,7 @@ export const ACTIVITY_ICON_OFFSETS = {
 
 export const QUALITY_RANK = { ideal: 3, easy: 2, tooEasy: 1 };
 
-/** Lazy skips targets about to walk off; one click plus Torn's reply takes a moment. */
+/** Lazy Pick skips targets about to walk off; one click plus Torn's reply takes a moment. */
 export const MIN_SECONDS_LEFT = 3;
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -386,7 +386,7 @@ export function rateTarget({ markName, build, activity, skill }) {
 }
 
 /**
- * Whether the settings take this target out of Lazy's choices (it is dimmed on the page).
+ * Whether the settings take this target out of Lazy Pick's choices (it is dimmed on the page).
  * @param {{ markName: string, build: string }} target
  * @param {Settings} settings
  */

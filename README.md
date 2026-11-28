@@ -3,9 +3,9 @@
 A Torn userscript for the Pickpocketing crime. It combines:
 
 - **Colors** (from Jarvis, with the community's tier data): every target is colored by how good it is for your skill.
-- **A LAZY button** (from Lazy Crimes): one tap hits the best target for you.
+- **A Lazy Pick button** (idea from Lazy Crimes, in Torn's own button style): one tap hits the best target for you.
 
-One tap on LAZY = one pickpocket. It never clicks by itself, and it never makes sounds or alerts (Torn's rules forbid scripts that "generate alerts").
+One tap on Lazy Pick = one pickpocket. It never clicks by itself, and it never makes sounds or alerts (Torn's rules forbid scripts that "generate alerts").
 
 Install link: **https://scripts.lazer.fyi/lazy-pickpocket** (also listed on https://lazer.fyi).
 
@@ -21,29 +21,29 @@ Install link: **https://scripts.lazer.fyi/lazy-pickpocket** (also listed on http
 - **Name color** shows the tier against your skill. Dark green = your top tier (best XP), light green = easy, pale = too easy, red = too hard.
 - **Body type or activity in red** marks a combination that usually fails (e.g. a Muscular Thug or a Walking Businesswoman). Police officers and Mobsters are always "skip".
 - **The Pickpocket button background** shows the overall verdict.
-- **A pink outline** marks the target LAZY will hit next. Hover over LAZY on PC to see its name.
+- **A blue outline** marks the target Lazy Pick will hit next. Hover over the button on PC to see its name.
 - **A purple ring** marks unique-outcome targets. **A green ring** marks Cyclists.
-- **LAZY turns grey** when nothing is worth hitting or you're short on nerve.
+- **Lazy Pick fades out** when nothing is worth hitting or you're short on nerve.
 
 ## Settings (the box under the title bar)
 
 Click its title line or ⚙ to minimize it. It remembers whether it was open.
 
-- **Show:** colors, unique stars (LAZY also prefers starred targets), Cyclist ring, skill gain on rows.
+- **Show:** colors, unique stars (Lazy Pick also prefers starred targets), Cyclist ring, skill gain on rows.
 - **Lazy picks:**
   - Min/Max level dims targets outside the range.
   - Most profit first needs another script that writes values onto the page.
   - Lock "skip" targets blocks Torn's Pickpocket button on those rows until you tap 🔒.
-  - Big LAZY button at bottom is easier to tap on a phone.
+  - Big Lazy Pick button at bottom is easier to tap on a phone.
 - **Merit hunt:**
   - Slim Pickings: only Skinny targets, with a streak counter.
-  - Pig Rustler: LAZY goes for a running police officer first.
+  - Pig Rustler: Lazy Pick goes for a running police officer first.
 - **Dim these builds:** pick body types to skip.
 - **Stats (this browser only):** tries, success rate, cash, average skill gain per target and per target + activity, items found, and merit counters. Stats has its own minimize line and a two-tap reset.
 
 Settings and stats are saved separately in each browser (PC and PDA each keep their own) and never sent anywhere.
 
-## How LAZY picks
+## How Lazy Pick chooses
 
 1. It skips:
    - targets whose Pickpocket button is greyed out, picked or lost
@@ -73,7 +73,7 @@ Tampermonkey checks the same link for updates.
 
 ## Don't run alongside
 
-Turn off other pickpocket scripts (**Pickpocket J.A.R.V.I.S.**, Lazy Crimes' pickpocket button, the TornTools pickpocketing filter). Otherwise you get two sets of colors and two LAZY buttons.
+Turn off other pickpocket scripts (**Pickpocket J.A.R.V.I.S.**, Lazy Crimes' pickpocket button, the TornTools pickpocketing filter). Otherwise you get two sets of colors and two one-click buttons.
 
 ## Where the data comes from
 
