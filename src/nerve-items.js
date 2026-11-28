@@ -30,6 +30,13 @@ export function isAlcohol(itemName) {
 }
 
 /**
+ * Torn API error codes that mean the key itself can't be used: incorrect (2), owner in
+ * federal jail (10), disabled for inactivity (13), access level too low (16), paused (18).
+ * Torn asks tools to remove such keys instead of retrying (repeat calls can IP-ban).
+ */
+export const KEY_PROBLEM_CODES = [2, 10, 13, 16, 18];
+
+/**
  * Alcohol nerve boosts from Torn API v2 `GET /user/perks` (outside input).
  * Reply shape: { perks: { faction: string[], job: string[], book: string[], ... } }.
  * Reads perk lines that mention alcohol (faction Voracity, book) or a company
@@ -42,7 +49,11 @@ export function readAlcoholBoost(reply) {
     return { error: 'Unexpected reply from Torn.' };
   }
   if (reply.error) {
-    return { error: String(reply.error.error ?? 'Torn refused the key.').slice(0, 120) };
+    const code = Number(reply.error.code);
+    return {
+      error: String(reply.error.error ?? 'Torn refused the key.').slice(0, 120),
+      isKeyProblem: KEY_PROBLEM_CODES.includes(code),
+    };
   }
   const perks = reply.perks;
   if (perks === null || typeof perks !== 'object' || Array.isArray(perks)) {

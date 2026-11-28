@@ -100,6 +100,7 @@ describe('optional API key boosts (Torn API v2 /user/perks)', () => {
   it('reports Torn errors and odd replies instead of guessing', () => {
     assert.deepEqual(readAlcoholBoost({ error: { code: 2, error: 'Incorrect key' } }), {
       error: 'Incorrect key',
+      isKeyProblem: true,
     });
     assert.ok('error' in readAlcoholBoost(null));
     assert.ok('error' in readAlcoholBoost({ perks: [] }));
