@@ -1,6 +1,6 @@
 {
   "name": "lazy-pickpocket",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Torn pickpocket helper userscript",
   "scripts": {
     "lint": "eslint . --max-warnings 0",

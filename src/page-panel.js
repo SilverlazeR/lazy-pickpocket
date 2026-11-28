@@ -2,6 +2,7 @@
 
 import { BUILDS, LEVEL_STEPS } from './pickpocket-rules.js';
 import { summarize } from './pickpocket-stats.js';
+import { hasApiKey, isKeyBoxHidden, removeApiKey, setKeyBoxHidden } from './api-key-store.js';
 
 export const COLORS = {
   ideal: '#40AB24',
@@ -115,7 +116,33 @@ function settingsGroups(form) {
       select(form, 'meritMode', { labelText: 'Mode', options: Object.entries(MERIT_LABELS) }),
     ),
     group('Dim these builds', ...buildCheckboxes(form)),
+    keyGroup(),
   ];
+}
+
+/** Items page nerve labels: remove the optional API key or bring the key box back. */
+function keyGroup() {
+  const status = el('span', 'lazy-pickpocket__note');
+  status.setAttribute('role', 'status');
+  const describe = () => {
+    const key = hasApiKey() ? 'API key saved' : 'No API key (not needed)';
+    const box = isKeyBoxHidden() ? 'key box hidden' : 'key box shown';
+    status.textContent = `${key} · ${box}`;
+  };
+  const remove = el('button', 'lazy-pickpocket__small-button', 'Remove API key');
+  remove.type = 'button';
+  remove.addEventListener('click', () => {
+    removeApiKey();
+    describe();
+  });
+  const show = el('button', 'lazy-pickpocket__small-button', 'Show key box on Items page');
+  show.type = 'button';
+  show.addEventListener('click', () => {
+    setKeyBoxHidden(false);
+    describe();
+  });
+  describe();
+  return group('Items page nerve labels', status, remove, show);
 }
 
 // ---------------------------------------------------------------------------

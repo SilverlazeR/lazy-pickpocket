@@ -15,15 +15,40 @@ import {
   readAlcoholBoost,
   recordSeenNerve,
 } from './nerve-items.js';
+import {
+  API_KEY_STORAGE,
+  BOOST_STORAGE,
+  dropBadApiKey,
+  hasApiKey,
+  isKeyBoxHidden,
+  isValidApiKey,
+  readKeyProblem,
+  readStored,
+  removeApiKey,
+  saveApiKey,
+  setKeyBoxHidden,
+  writeStored,
+} from './api-key-store.js';
 
 const ITEM_ROW = '[data-category="Alcohol"], [data-category="Drug"]';
 const LABEL_CLASS = 'lazy-pickpocket-nerve';
-const KEY_STORAGE = 'lazyPickpocket.apiKey';
-const BOOST_STORAGE = 'lazyPickpocket.alcoholBoost';
 const SEEN_STORAGE = 'lazyPickpocket.nerveSeen';
-const BOOST_MAX_AGE_MS = 60 * 60 * 1000; // ask Torn at most once an hour
+const BOOST_MAX_AGE_MS = 60 * 60 * 1000; // ask Torn at most once an hour, even after errors
 const API_TIMEOUT_MS = 8000;
 const PERKS_URL = 'https://api.torn.com/v2/user/perks?comment=LazyPickpocket';
+
+// Torn PDA swaps this text for the player's saved key when it injects the script.
+// Outside PDA it stays as written and is ignored. Only used if the player opts in.
+const PDA_API_KEY = '###PDA-APIKEY###';
+
+/** Torn's required API disclosure, shown wherever the key is entered. */
+export const KEY_TERMS = [
+  ['Data storage', 'Only locally (this browser)'],
+  ['Data sharing', 'Nobody'],
+  ['Purpose of use', 'Show your alcohol nerve boosts on the Items page'],
+  ['Key storage & sharing', 'Stored locally in this browser, never shared'],
+  ['Key access level', 'Minimal (only the "perks" selection is read)'],
+];
 
 const ITEMS_STYLES = `
   .${LABEL_CLASS} { margin-inline-start: 0.4em; color: #82c370; font-weight: bold; white-space: nowrap; }
@@ -34,40 +59,21 @@ const ITEMS_STYLES = `
   .lazy-pickpocket-boost__row input { min-height: 24px; min-width: 12em; }
   .lazy-pickpocket-boost__row button { min-height: 24px; }
   .lazy-pickpocket-boost__note { margin: 0.3em 0; }
+  .lazy-pickpocket-boost__problem { margin: 0.3em 0; color: #fa8e8e; font-weight: bold; }
+  .lazy-pickpocket-boost__terms { border-collapse: collapse; margin-block: 0.3em; }
+  .lazy-pickpocket-boost .lazy-pickpocket-boost__terms th,
+  .lazy-pickpocket-boost .lazy-pickpocket-boost__terms td {
+    color: inherit; /* Torn's own table text is too dark on this background */
+    padding: 0.1em 0.6em; border-bottom: 1px solid rgb(127 127 127 / 25%); text-align: start; }
 `;
 
 export function isOnItemsPage() {
   return window.location.pathname === '/item.php';
 }
 
-// ---------------------------------------------------------------------------
-// Storage (failures are logged, never thrown)
-// ---------------------------------------------------------------------------
-
-function readStored(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch (error) {
-    console.warn('[LazyPP]', `Could not read ${key}.`, error);
-    return null;
-  }
-}
-
-function writeStored(key, value) {
-  try {
-    if (value === null) {
-      localStorage.removeItem(key);
-    } else {
-      localStorage.setItem(key, value);
-    }
-  } catch (error) {
-    console.warn('[LazyPP]', `Could not save ${key}.`, error);
-  }
-}
-
-/** Torn API keys are 16 letters and digits. */
-export function isValidApiKey(key) {
-  return /^[A-Za-z0-9]{16}$/.test(String(key ?? ''));
+/** The PDA key, if this copy runs inside Torn PDA and PDA filled it in. */
+export function readPdaKey() {
+  return isValidApiKey(PDA_API_KEY) ? PDA_API_KEY : null;
 }
 
 function loadSeen() {
@@ -82,7 +88,7 @@ function readCachedBoost() {
   try {
     const cached = JSON.parse(readStored(BOOST_STORAGE) ?? 'null');
     const isFresh = cached && Date.now() - Number(cached.fetchedAt) < BOOST_MAX_AGE_MS;
-    return isFresh && Number(cached.multiplier) >= 1 ? cached : null;
+    return isFresh ? cached : null;
   } catch {
     return null; // bad cache: just ask again
   }
@@ -92,7 +98,6 @@ function readCachedBoost() {
 // Optional API call
 // ---------------------------------------------------------------------------
 
-/** @returns {Promise<{ multiplier: number, percents: number[] } | { error: string }>} */
 async function fetchBoost(apiKey) {
   try {
     const response = await fetch(PERKS_URL, {
@@ -109,22 +114,27 @@ async function fetchBoost(apiKey) {
   }
 }
 
-/** The boost to use right now: cached, freshly fetched, or none (base values). */
+const NO_BOOST = { multiplier: 1, percents: [] };
+
+/** The boost to use now: cached (good or failed), freshly fetched, or none. */
 async function loadBoost() {
-  const apiKey = readStored(KEY_STORAGE);
+  const apiKey = readStored(API_KEY_STORAGE);
   if (!isValidApiKey(apiKey)) {
-    return { multiplier: 1, percents: [], source: 'base' };
+    return { ...NO_BOOST, source: 'base' };
   }
   const cached = readCachedBoost();
   if (cached) {
-    return { ...cached, source: 'key' };
+    return cached.error ? { ...NO_BOOST, source: 'base', error: cached.error } : cached;
   }
   const result = await fetchBoost(apiKey);
-  if ('error' in result) {
-    return { multiplier: 1, percents: [], source: 'base', error: result.error };
+  if (result.isKeyProblem) {
+    dropBadApiKey(`Torn said: ${result.error} The key was removed.`); // Torn asks for this
+    return { ...NO_BOOST, source: 'base', error: result.error };
   }
-  writeStored(BOOST_STORAGE, JSON.stringify({ ...result, fetchedAt: Date.now() }));
-  return { ...result, source: 'key' };
+  // Errors are cached too, so a broken API is not asked again for an hour.
+  const entry = 'error' in result ? { error: result.error } : { ...result, source: 'key' };
+  writeStored(BOOST_STORAGE, JSON.stringify({ ...entry, fetchedAt: Date.now() }));
+  return 'error' in result ? { ...NO_BOOST, source: 'base', error: result.error } : entry;
 }
 
 // ---------------------------------------------------------------------------
@@ -166,7 +176,8 @@ function labelRow(row, context) {
 }
 
 // ---------------------------------------------------------------------------
-// Optional key box
+// Optional key box: Save key / No thanks both hide it; settings or the
+// Tampermonkey menu can show it again.
 // ---------------------------------------------------------------------------
 
 function el(tag, className, text) {
@@ -180,20 +191,29 @@ function el(tag, className, text) {
   return node;
 }
 
-function describeBoost(boost) {
-  if (boost.error) {
-    return `Showing base nerve. ${boost.error}`;
-  }
-  if (boost.source !== 'key') {
-    return 'Showing base nerve. No API key needed.';
-  }
-  if (!boost.percents.length) {
-    return 'Key works. You have no alcohol boosts right now, so these are base values.';
-  }
-  return `Including your alcohol boosts: ${boost.percents.map((p) => `+${p}%`).join(', ')}.`;
+function button(text, onClick) {
+  const node = el('button', 'torn-btn', text);
+  node.type = 'button';
+  node.addEventListener('click', onClick);
+  return node;
 }
 
-function keyRow(onSaved) {
+function termsTable() {
+  const table = el('table', 'lazy-pickpocket-boost__terms');
+  table.append(el('caption', 'lazy-pickpocket-boost__note', 'How your key is used'));
+  const body = el('tbody');
+  for (const [name, value] of KEY_TERMS) {
+    const row = el('tr');
+    const header = el('th', '', name);
+    header.scope = 'row';
+    row.append(header, el('td', '', value));
+    body.append(row);
+  }
+  table.append(body);
+  return table;
+}
+
+function keyControls({ status, onDone }) {
   const row = el('div', 'lazy-pickpocket-boost__row');
   const label = el('label', '', 'API key (Minimal access) ');
   const input = el('input');
@@ -201,66 +221,88 @@ function keyRow(onSaved) {
   input.autocomplete = 'off';
   input.spellcheck = false;
   label.append(input);
-  const save = el('button', 'torn-btn', 'Save key');
-  save.type = 'button';
-  const remove = el('button', 'torn-btn', 'Remove key');
-  remove.type = 'button';
-  save.addEventListener('click', () => onSaved(input.value.trim(), input));
-  remove.addEventListener('click', () => onSaved(null, input));
-  row.append(label, save, remove);
+  const save = button('Save key', () => {
+    const key = input.value.trim();
+    if (!isValidApiKey(key)) {
+      status.textContent = 'That does not look like a Torn API key (16 letters and numbers).';
+      return;
+    }
+    input.value = '';
+    saveApiKey(key);
+    onDone();
+  });
+  row.append(label, save);
+  const pdaKey = readPdaKey();
+  if (pdaKey) {
+    row.append(
+      button('Use my Torn PDA key', () => {
+        saveApiKey(pdaKey);
+        onDone();
+      }),
+    );
+  }
+  if (hasApiKey()) {
+    row.append(
+      button('Remove key', () => {
+        removeApiKey();
+        setKeyBoxHidden(true);
+        onDone();
+      }),
+    );
+  }
+  row.append(
+    button('No thanks', () => {
+      setKeyBoxHidden(true);
+      onDone();
+    }),
+  );
   return row;
 }
 
-function createBoostBox(onChange) {
+function createKeyBox(onDone) {
   const box = el('details', 'lazy-pickpocket-boost');
-  box.append(el('summary', 'lazy-pickpocket-boost__title', 'Nerve labels (Lazy Pickpocket)'));
+  box.open = true;
+  box.append(
+    el(
+      'summary',
+      'lazy-pickpocket-boost__title',
+      'Lazy Pickpocket: optional API key for nerve labels',
+    ),
+  );
+  const problem = readKeyProblem();
+  if (problem) {
+    box.append(el('p', 'lazy-pickpocket-boost__problem', problem));
+  }
   const status = el('p', 'lazy-pickpocket-boost__note');
   status.setAttribute('role', 'status');
-  const note = el(
-    'p',
-    'lazy-pickpocket-boost__note',
-    'Each label starts at the wiki base value and switches to what you actually got after you use one ' +
-      '(read from Torn\'s "You gain N nerve" message). Optional: add your Torn API key so first-time ' +
-      'labels include your faction (Voracity), company and book alcohol boosts. Not needed. The key stays ' +
-      'in this browser and is only sent to api.torn.com, at most once an hour.',
-  );
   box.append(
+    el(
+      'p',
+      'lazy-pickpocket-boost__note',
+      'The green nerve labels work without a key: they start at the wiki value and switch to what you ' +
+        'actually got after you use one. A key only makes first-time alcohol labels include your faction ' +
+        '(Voracity), company and book boosts. Not needed. The key is sent only to api.torn.com, at most ' +
+        'once an hour.',
+    ),
+    termsTable(),
+    keyControls({ status, onDone }),
     status,
-    note,
-    keyRow((key, input) => {
-      if (key !== null && !isValidApiKey(key)) {
-        status.textContent = 'That does not look like a Torn API key (16 letters and numbers).';
-        return;
-      }
-      writeStored(KEY_STORAGE, key);
-      writeStored(BOOST_STORAGE, null);
-      input.value = '';
-      onChange();
-    }),
   );
-  return { box, status };
+  return box;
 }
 
 // ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
 
-/** Torn loads each item tab on demand, so watch the page and label new rows. */
-export function startItemsPage() {
-  const style = document.createElement('style');
-  style.textContent = ITEMS_STYLES;
-  document.head.append(style);
-
-  const context = { multiplier: 1, seen: loadSeen() };
+function createSeenLearner(context, isOurs) {
   const handled = new WeakSet();
-  const { box, status } = createBoostBox(refreshBoost);
-
   // Torn shows "You drink the Bottle of Tequila... You gain 1 nerve." after you use one.
-  function learnFrom(mutations) {
+  return function learnFrom(mutations) {
     for (const mutation of mutations) {
       for (const node of mutation.addedNodes) {
         const holder = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
-        if (!holder || handled.has(holder) || box.contains(holder)) {
+        if (!holder || handled.has(holder) || isOurs(holder)) {
           continue;
         }
         const used = parseNerveMessage(holder.textContent);
@@ -271,9 +313,31 @@ export function startItemsPage() {
         }
       }
     }
-  }
+  };
+}
+
+/** Torn loads each item tab on demand, so watch the page and label new rows. */
+export function startItemsPage() {
+  const style = document.createElement('style');
+  style.textContent = ITEMS_STYLES;
+  document.head.append(style);
+
+  const context = { multiplier: 1, seen: loadSeen() };
+  let box = null;
   let isQueued = false;
-  const queue = () => {
+
+  function placeKeyBox() {
+    const shouldShow = !isKeyBoxHidden();
+    if (shouldShow && !box?.isConnected) {
+      box = createKeyBox(refresh);
+      document.querySelector('#all-items')?.parentElement?.prepend(box);
+    } else if (!shouldShow && box) {
+      box.remove();
+      box = null;
+    }
+  }
+
+  function queue() {
     if (isQueued) {
       return;
     }
@@ -281,27 +345,27 @@ export function startItemsPage() {
     requestAnimationFrame(() => {
       isQueued = false;
       try {
-        if (!box.isConnected) {
-          document.querySelector('#all-items')?.parentElement?.prepend(box);
-        }
+        placeKeyBox();
         document.querySelectorAll(ITEM_ROW).forEach((row) => labelRow(row, context));
       } catch (error) {
         console.warn('[LazyPP]', 'Could not label item nerve.', error);
       }
     });
-  };
+  }
 
-  async function refreshBoost() {
-    const boost = await loadBoost();
-    context.multiplier = boost.multiplier;
-    status.textContent = describeBoost(boost);
+  async function refresh() {
+    box?.remove();
+    box = null;
+    context.multiplier = (await loadBoost()).multiplier;
     queue();
   }
 
+  const learnFrom = createSeenLearner(context, (node) => Boolean(box?.contains(node)));
   // Runs for the life of the tab, like Torn's own page.
   new MutationObserver((mutations) => {
     learnFrom(mutations);
     queue();
   }).observe(document.body, { childList: true, subtree: true });
-  refreshBoost();
+  refresh();
+  return { refresh };
 }

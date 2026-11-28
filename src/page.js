@@ -24,6 +24,7 @@ import {
 import { COLORS, QUALITY_WORDS, createPanel, renderStats } from './page-panel.js';
 import { STYLES } from './page-styles.js';
 import { isOnItemsPage, startItemsPage } from './items-page.js';
+import { removeApiKey, setKeyBoxHidden } from './api-key-store.js';
 
 const LOG_TAG = '[LazyPP]';
 const SETTINGS_KEY = 'lazyPickpocket.settings';
@@ -491,6 +492,25 @@ function createApp() {
   return { checkPage, onAnyClick: createClickGuard(tracker) };
 }
 
+/**
+ * Script-manager menu (Tampermonkey or Violentmonkey: click its icon while on Torn). Lets players
+ * remove their key or bring the key box back without uninstalling. Managers without menus
+ * (Greasemonkey 4, Torn PDA) skip this; the same buttons are in the pickpocket settings.
+ */
+function registerMenu(onChange) {
+  if (typeof GM_registerMenuCommand !== 'function') {
+    return;
+  }
+  GM_registerMenuCommand('Remove my API key', () => {
+    removeApiKey();
+    onChange();
+  });
+  GM_registerMenuCommand('Show the API key box on the Items page', () => {
+    setKeyBoxHidden(false);
+    onChange();
+  });
+}
+
 /** Starts the userscript. Called once by the built file. */
 export function startLazyPickpocket() {
   if (window.lazyPickpocketStarted) {
@@ -498,9 +518,11 @@ export function startLazyPickpocket() {
   }
   window.lazyPickpocketStarted = true;
   if (isOnItemsPage()) {
-    startItemsPage();
+    const itemsPage = startItemsPage();
+    registerMenu(itemsPage.refresh);
     return;
   }
+  registerMenu(() => {});
   const style = document.createElement('style');
   style.textContent = STYLES;
   document.head.append(style);

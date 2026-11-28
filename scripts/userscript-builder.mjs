@@ -19,7 +19,9 @@ export function buildHeader(version) {
     '// @author       LazeR',
     '// @match        https://www.torn.com/page.php?sid=crimes*',
     '// @match        https://www.torn.com/item.php*',
-    '// @grant        none',
+    // Only for the script-manager menu (Tampermonkey, Violentmonkey): Remove API key / Show key box.
+    // Managers without menus (Greasemonkey 4, Torn PDA) ignore it; the script checks first.
+    '// @grant        GM_registerMenuCommand',
     // Only used when the player adds their own API key (optional nerve boosts on the Items page).
     '// @connect      api.torn.com',
     `// @downloadURL  ${INSTALL_URL}`,
@@ -47,6 +49,7 @@ export const SOURCE_FILES = [
   'src/pickpocket-rules.js',
   'src/pickpocket-stats.js',
   'src/nerve-items.js',
+  'src/api-key-store.js',
   'src/page-read.js',
   'src/page-panel.js',
   'src/page-styles.js',

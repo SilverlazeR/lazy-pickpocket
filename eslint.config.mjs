@@ -34,7 +34,8 @@ export default defineConfig([
   {
     // The userscript runs in the browser on torn.com.
     files: ['src/**/*.{js,mjs}'],
-    languageOptions: { globals: globals.browser },
+    // GM_registerMenuCommand: script-manager menu API (Tampermonkey, Violentmonkey); feature-checked.
+    languageOptions: { globals: { ...globals.browser, GM_registerMenuCommand: 'readonly' } },
   },
   {
     files: ['tests/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}', '*.config.{js,mjs}'],
